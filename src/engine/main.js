@@ -4502,5 +4502,9 @@ REC ${f((now - DBG.rec.t0) / 1000, 0)}/60 s`;
 }
 boot().catch((e) => {
   console.error(e);
+  if (/WebGL/i.test(e.message || "") && $("#ltxt")) {
+    $("#ltxt").innerHTML = "Il browser non riesce ad aprire la grafica 3D (WebGL).<br>Prova: attiva l'accelerazione hardware nelle impostazioni del browser,<br>disattiva modalit&agrave; isolamento/protezione avanzata per questo sito,<br>aggiorna i driver della scheda video, oppure apri il gioco con Chrome, Edge o Firefox.";
+    return;
+  }
   if ($("#ltxt")) $("#ltxt").textContent = "Errore: " + e.message;
 });

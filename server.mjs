@@ -4,6 +4,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 
@@ -178,4 +179,8 @@ server.listen(PORT, "0.0.0.0", () => {
   console.log(`  Tu (host): apri http://localhost:${PORT}`);
   console.log(`            nel menu premi «Ospita un amico».`);
   console.log(`  Amico:    VS Code -> scheda PORTE -> porta ${PORT} -> visibilita' Pubblica -> copia il link e mandalo.\n`);
+  // iPad (o altro dispositivo) sulla stessa rete di casa: l'indirizzo di questo PC, da solo (?solo), con il viaggio
+  const rete = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === "IPv4" && !i.internal).map((i) => i.address);
+  for (const ip of rete) console.log(`  iPad sulla rete di casa: http://${ip}:${PORT}/?solo`);
+  if (rete.length) console.log("");
 });
