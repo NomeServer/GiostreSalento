@@ -82,23 +82,14 @@ const gs = `// SCRITTO DA build.mjs: non modificare. I moduli del motore che usa
 const gsFile = path.join(ENG, "gs_mods.js");
 if (!fs.existsSync(gsFile) || fs.readFileSync(gsFile, "utf8") !== gs) fs.writeFileSync(gsFile, gs);
 
-// canzoni del viaggio: si copiano le nuove dalla cartella dei download (se c'e') in musica/ e si scrive l'elenco
-// (musica/elenco.js: il gioco gira anche da file:// e non puo' leggere una cartella)
+// canzoni della console: si scrive solo l'indice di quello che c'e' in musica/ (il gioco gira anche da file://
+// e non puo' leggere una cartella). Il build non copia niente da fuori.
 {
-  const SRC = path.join(process.env.USERPROFILE || "", "Downloads", "4K Video Downloader+"),
-    DST = "musica",
+  const DST = "musica",
     AU = /\.(mp3|m4a|ogg|wav|aac)$/i;
   fs.mkdirSync(DST, { recursive: true });
-  if (fs.existsSync(SRC))
-    for (const f of fs.readdirSync(SRC)) {
-      if (!AU.test(f)) continue;
-      // (stesso brano in m4a e mp3: basta l'mp3)
-      if (/\.m4a$/i.test(f) && fs.existsSync(path.join(SRC, f.replace(/\.m4a$/i, ".mp3")))) continue;
-      const d = path.join(DST, f);
-      if (!fs.existsSync(d) || fs.statSync(d).size !== fs.statSync(path.join(SRC, f)).size) fs.copyFileSync(path.join(SRC, f), d);
-    }
   const list = fs.readdirSync(DST).filter((f) => AU.test(f)).sort();
-  const js = `// SCRITTO DA build.mjs: le canzoni del viaggio (cartella musica/)
+  const js = `// SCRITTO DA build.mjs: le canzoni della console (cartella musica/)
 window.MUSICA = ${JSON.stringify(list, null, 0)};
 `;
   const ef = path.join(DST, "elenco.js");

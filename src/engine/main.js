@@ -43,6 +43,7 @@ import { buildTill } from "./till.js";
 import { SITE, has } from "./site.js";
 import { RIDES } from "./rides.js";
 import { caricaViaggio, controllaViaggio, rifaiControllo } from "./viaggio_load.js";
+import { buildTouch } from "./touch.js";
 
 const $ = (s) => document.querySelector(s),
   Q = new URLSearchParams(location.search);
@@ -2683,7 +2684,16 @@ async function boot() {
     if (!locked()) mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -(((e.clientY - r.top) / r.height) * 2 - 1));
     const p = J && J.on && (J.drv || SITE.on) ? null : pick();
     if (cv.setPointerCapture && e.isTrusted && !locked()) cv.setPointerCapture(e.pointerId);
-    if (p && e.button === 0) return press(p);
+    if (p && e.button === 0) {
+      // touch: niente hover, la descrizione compare al tocco (vicino al dito)
+      if (e.pointerType === "touch" && p.c.label) {
+        $("#tip").style.left = Math.min(innerWidth - 280, e.clientX + 18) + "px";
+        $("#tip").style.top = Math.max(10, e.clientY - 60) + "px";
+        tip(desc(p.c));
+        tipT = 2;
+      }
+      return press(p);
+    }
     if (e.button === 2 && tryRide()) return;
     const a = e.button === 0 && client();
     if (e.button === 0 && locked() && workerNear()) return payWorker();
@@ -3312,6 +3322,17 @@ async function boot() {
     $("#carica").classList.remove("show");
     $("#nero").style.opacity = 0;
   }
+  // comandi touch: joystick, guida, azioni e tasti senza oggetto (il quadro si tocca nel 3D)
+  buildTouch({
+    keys,
+    mode: () => CAM.mode,
+    J: () => J,
+    asm,
+    menuOpen: () => menuOpen,
+    till,
+    mic: () => !!ctl.mic.on,
+    mouseOff: () => mouse.set(9, 9),
+  });
   $("#ipmenu").onclick = () => menu(!menuOpen);
   $("#ipop").onclick = () => {
     if (!demo && !menuOpen) payWorker();
@@ -3983,6 +4004,7 @@ REC ${f((now - DBG.rec.t0) / 1000, 0)}/60 s`;
   menu(true);
   marks();
   window.__cds = {
+    keys, // tasti premuti (anche quelli dei comandi touch): per le prove
     goAuto: () => goAuto(),
     perf: {
       stats: () => dbgStats(),

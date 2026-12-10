@@ -10,3 +10,5 @@ musica/*
 dati/
 viaggio.js
 viaggio.config.locale.js
+# script locali (es. importa-musica.mjs): non si pubblicano
+tools/
