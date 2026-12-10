@@ -1,0 +1,12 @@
+node_modules/
+src_backup*/
+# prodotti da node build.mjs (sul sito li fa la GitHub Action)
+game.js
+rides/*.js
+# musica: ognuno mette le sue canzoni (istruzioni in musica/LEGGIMI.txt)
+musica/*
+!musica/LEGGIMI.txt
+# viaggio: vive fuori dal progetto (..\Viaggio), non si pubblica
+dati/
+viaggio.js
+viaggio.config.locale.js

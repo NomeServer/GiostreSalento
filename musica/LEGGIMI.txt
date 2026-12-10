@@ -1,0 +1,16 @@
+MUSICA DELLA CONSOLE (cartella musica/)
+
+Le canzoni non fanno parte del gioco pubblicato: ognuno mette le sue.
+
+IN LOCALE (gioco aperto dalla cartella o con npm run dev)
+ 1. Copia qui dentro i tuoi file audio: .mp3, .m4a, .ogg, .wav o .aac.
+ 2. Nella cartella del gioco esegui:  node build.mjs
+    Il build scrive musica/elenco.js, l'indice delle canzoni (il browser non puo' leggere da solo il contenuto
+    di una cartella, ne' da file:// ne' da un sito: per questo serve l'indice).
+ 3. Riapri il gioco: la console del quadro parte con le tue canzoni, a caso, una dopo l'altra.
+
+SUL SITO PUBBLICATO
+ La cartella e' vuota. Carica i tuoi brani dalla console del quadro (bottone dei file): restano solo
+ in quella sessione del browser.
+
+Senza canzoni il gioco funziona lo stesso: lo dice una volta al primo avvio.

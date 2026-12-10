@@ -1,0 +1,76 @@
+GIOSTRE SALENTO SIMULATORE
+Apri "AVVIA GIOSTRE SALENTO.bat".
+
+VIAGGIO (Nuovo viaggio / Riprendi il viaggio)
+ Nuovo viaggio dal deposito. Scania blu a 3 assi col Crazy Dance, Scania rosso a 2 assi col rimorchio bianco, la macchina e gli altri giostrai.
+ Quando scegli la piazza (al deposito o nell'ultima piazza) si fa la riunione: chi accetta ti segue in convoglio, chi no resta fermo col semirimorchio fuori dalla strada. "Insisti" per convincere chi dice no.
+ M mappa: clicca un punto -> "Portami qui" oppure "Fai qui la piazza" (la piazza la decidi tu). All'arrivo, Invio: si prendono le misure, trascini le giostre sulla pianta (Q E girano), "Tutti d'accordo: si monta".
+ F sali / scendi / rifornimento    W S A D guida (cambio automatico)   Spazio freno a mano   C visuale   K tromba   H sgancia-aggancia il rimorchio
+ N guida da solo (Maiusc = avanti veloce)   "Arriva subito" dalla mappa   F1 = ditta
+ Deposito a San Cesario di Lecce: SP362 angolo Via C. Battisti. Ci entri e parcheggi dove vuoi.
+ Diesel 2,20 euro/l (camion e gruppo elettrogeno), benzina 1,90 euro/l (macchina). Il gioco si salva da solo.
+
+GIOSTRE: nel menu, in alto, scegli Crazy Dance o Free Style (il gioco si ricarica; ognuna ha il suo viaggio salvato).
+
+FREE STYLE
+ G consenso operatore   C START SB1 (programma automatico)   X STOP SB2   U / J salita / discesa pedana   Z apertura maniglioni
+ M manuale / automatico (in manuale: J, poi frecce su/giu = levetta biella, ferma il braccio, U, Z)   V rotazione vetture   R reset allarmi   Backspace emergenza
+ Programma: maniglioni in forma, pedana giu', 45 gradi x5, 90 gradi x5, 270 gradi x2, 360 x3, dondolio a 90 gradi per 15 secondi con le gondole libere, rallenta da solo, pedana su, maniglioni aperti.
+ N = direzione girella, frecce sx/dx = velocita' girella (gira solo mentre il braccio si muove, a 0 non gira)   B = operatore al quadro   I = cassiere   F alla scaletta sul telaio rosso = imbracatura e si sale sull'anta (W / S)
+ K = fari LED (levetta sotto allo schermo)   3 = schermetto Fun-Led / touch   Entrata a sinistra dalla passerella, uscita dal cancelletto.
+ Montaggio: rimorchio, stabilizza (ante chiuse), 4 ante e cugni, pedana aperta senza ringhiere, anta lato ruote dritta, anta con asta e motore, asta attaccata alla sua anta,
+ anta lato ruote contro l'asta e 20 bulloni per anta, braccetti, contrappeso con la carrucola, 4 gondole con l'argano, serpentina e scale, cassa (dritta o girata: frecce e F), giro di prova.
+ Smontaggio: pedana a terra (le scale restano), gondole, contrappeso, braccetti, bulloni, anta col motore un po' su, l'altra dritta, asta piegata, si coricano le ante, pedana e scale sotto alle ante del rimorchio, cassa al gancio, ante laterali.
+ Scania nero col rimorchio della giostra (gruppo elettrogeno in coda), cassa a carrello attaccata dietro, pedane e pezzi delle scale sotto alle ante (niente furgone).
+
+MONTAGGIO E SMONTAGGIO (nel viaggio e anche nel piazzale, dal menu; le due cose si salvano separate)
+ Montaggio 14 fasi: cassa, trattore, livello, scarico, piatto e curve, pedana del piatto, croci, 12 sezioni, rialzi e pedane, scalinata, terra e fili, aste, audio, collaudo
+ Smontaggio 7 fasi: aste/audio/terra, pedana dietro, pedana attorno e scalinata, croci, piatto, cassa, trattore
+ Segno giallo = dove andare (verde = sei vicino)   F o clic = fai / prendi / metti   tieni premuto F dove e' scritto
+ N = gli operai vanno avanti da soli   B = salta la fase   6 = drone   frecce = livella
+ Trattore: WASD, Spazio freno, C visuale, F scendi da fermo. Il montaggio si salva: "Riprendi il montaggio" nel menu
+
+MUOVERSI   WASD cammina, Maiusc corre, Spazio salta, Q abbassati, scale: basta camminare
+           clic = guarda col mouse, Tab = libera il cursore, F o clic = usa (levette, porta, cassetto, schermi, clienti)
+
+QUADRO (da sinistra) Freno piatto (Z) - Freno stelle (X)
+ Levette: GENERALE (G) MOTORI (M) LUCI LED (J) FARI AUTO (Y) FUMO (U) CASSA luci rosse (R), libera, ultima = FARI LED bianchi (K)
+ In alto a destra: 2a levetta = croci rossa+blu (C), 3a = verde+gialla (V). B = tutte e quattro
+ Selettore = direzione croci (N). Il piatto gira sempre dalla cassa verso il lato opposto
+ Potenziometro sinistro = CROCI (frecce sx/dx), destro = PIATTO (frecce su/giu), scala 0-12
+ Fungo rosso = emergenza (Backspace). Multimetro: clic = Volt / Hertz
+
+CONSOLE    cursori VOLUME, BASSI, ALTI; cursore MIC orizzontale sopra la scritta (verso la giostra = acceso)
+           schermo: tocca a sinistra = brano prima, a destra = brano dopo, al centro = play/pausa, sotto scegli il brano o carichi MP3
+           P musica   [ brano prima   ] brano dopo
+
+TELECAMERE 1 Cassa 2 Quadro 3 Schermo luci 4 Console 5 A bordo 6 Drone 7 Pedana 8 Sotto 9 Pubblico 0 Gruppo
+SOLDI      cassetto dei soldi -> "Incasso nella pochette" -> "Prendi la pochette" (o clic sulla pochette). Portala al furgone bianco
+           (fuori, a destra dei gradini) oppure F davanti all'operaio per pagarlo (5 euro a giro).
+PROMOZIONE al microfono: "promozione X euro" cambia il prezzo e fa arrivare piu' gente; "fine promozione" rimette il prezzo. Tasto 8 = 2 euro
+DIVANO     F o clic sul divano per sederti, WASD o Spazio per alzarti
+ALTRO      O torcia   T notte/sera/giorno   , e . programma luci   L nascondi scritte   H aiuto   F11   Esc menu
+           Col microfono acceso: parla, oppure 1-8 dicono le frasi pronte.
+           Se la voce online non va, Maiusc+1..8 insegna ogni frase con la tua voce (3 volte e' meglio) e poi funziona senza internet.
+
+Modificare il gioco: sorgenti in src, poi "npm install" e "npm run build".
+
+
+DATI (mappe del viaggio: cartella Viaggio\dati, FUORI dal progetto)
+ Il viaggio (codice e mappe) sta in ..\Viaggio, repository a parte. In locale lo trova viaggio.config.locale.js
+ (copia di viaggio.config.locale.esempio.js); online viaggio.config.js non ha origine e il viaggio risulta non disponibile.
+ node build.mjs fa game.js, rides/ e ..\Viaggioiaggio.js insieme (stessa versione: se non combaciano il viaggio non parte).
+ Strade, paesi ed edifici: (c) OpenStreetMap contributors, licenza ODbL. Foto aeree: Ortofoto 2019 Regione Puglia / AGEA (servizio WMS pubblico). Altimetria: SRTM / Terrain Tiles. Uso personale.
+PER AGGIUNGERE UNA GIOSTRA: vedi src/rides.js
+
+GIOCARE IN DUE (host + amico)
+ 1. Apri la cartella del gioco in Visual Studio Code, Terminale -> scrivi:  npm install   (solo la prima volta), poi:  npm run dev
+ 2. Apri il gioco come sempre (AVVIA GIOSTRE SALENTO.bat). Nel menu premi «Ospita un amico».
+ 3. In VS Code, scheda PORTE: inoltra la porta 8080, tasto destro -> Visibilità porta -> Pubblica. Copia il link e mandalo all'amico.
+ 4. L'amico apre il link, scrive il suo nome e chiede di entrare. A te compare «… vuole entrare»: Accetta o Rifiuta.
+ 5. L'amico segue quello che fai tu: menu, montaggio/smontaggio nel piazzale, prova libera, viaggio (sale a bordo del mezzo che guidi).
+    Cammina per conto suo, vi vedete col nome sopra la testa, può usare levette e comandi della giostra e fare i lavori del montaggio.
+    Se cambi giostra, il suo gioco si ricarica con la stessa giostra. I salvataggi restano sul computer dell'host.
+ Le mappe arrivano all'amico dal tuo computer: la prima volta le zone nuove possono metterci un po' a comparire.
+ Free Style: la pochette si lascia nella cassaforte sul collo d'oca del rimorchio. Montaggio: dopo i bulloni dell'anta lato ruote (quella col motore) si attacca lo spinotto del motore.
+ Crazy Dance in viaggio: rimorchio largo con le curve del piatto accanto al piatto (sopra ai quadri, sui sostegni), contenitore rosso, sostegno del rosone col motore (da montato si alza in pendenza).

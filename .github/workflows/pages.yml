@@ -1,0 +1,49 @@
+# Pubblica il gioco su GitHub Pages: node build.mjs e poi SOLO i file del gioco (lista esplicita qui sotto).
+# Si gioca da soli (multi.config.js con server vuoto). Il viaggio non c'e' (sta in un repository a parte) e viaggio.config.js ha origine vuota: "non disponibile".
+# viaggio.config.locale.js non e' nel repository e comunque non e' nella lista: non puo' finire sul sito.
+name: Pubblica su Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node build.mjs
+      - name: Prepara il sito
+        run: |
+          mkdir -p _site/rides _site/musica
+          cp index.html game.js viaggio.config.js multi.config.js LEGGIMI.txt _site/
+          cp rides/*.js _site/rides/
+          cp musica/elenco.js musica/LEGGIMI.txt _site/musica/
+          touch _site/.nojekyll
+          if [ -e _site/viaggio.config.locale.js ] || [ -e _site/viaggio.js ] || [ -d _site/dati ]; then echo "file del viaggio nel sito!"; exit 1; fi
+          grep -q 'origine: ""' _site/viaggio.config.js || { echo "viaggio.config.js deve avere origine vuota"; exit 1; }
+          grep -q 'server: ""' _site/multi.config.js || { echo "multi.config.js deve avere server vuoto"; exit 1; }
+          ls -la _site _site/rides _site/musica
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

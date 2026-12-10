@@ -1,0 +1,48 @@
+GIOSTRE SALENTO SIMULATORE - COME GIOCARE SULL'IPAD
+===================================================
+
+Sull'iPad Safari e Chrome non aprono i file .html dalla memoria o da una pennetta.
+Per questo il gioco "gira" su un PC (anche vecchio e lento: fa solo da server, la
+grafica la disegna l'iPad) e l'iPad lo apre come una pagina web sulla stessa rete Wi-Fi.
+
+COSA SERVE
+- un PC Windows qualsiasi, collegato allo stesso Wi-Fi (o cavo dello stesso router) dell'iPad
+- l'iPad con Safari o Chrome
+- la prima volta una connessione a internet sul PC (per installare Node.js, se manca)
+
+LA PRIMA VOLTA (sul PC)
+1. Estrai tutto lo zip in una cartella (es. Desktop\SalentoSimulator). Non avviarlo da dentro lo zip.
+2. Doppio clic su "AVVIA PER IPAD.bat".
+   - Se manca Node.js lo installa da solo (puo' chiedere conferma). Se non ci riesce:
+     scaricalo da https://nodejs.org (versione LTS), installalo e rilancia il file.
+   - Windows chiede il permesso di amministratore per aprire la porta 8080: rispondi SI.
+3. Nella finestra nera compare un indirizzo tipo:   http://192.168.1.20:8080/?solo
+
+SULL'IPAD
+4. Apri Safari (o Chrome) e scrivi QUELL'INDIRIZZO, compreso "?solo" alla fine.
+5. Per averlo come un'app a tutto schermo: tasto Condividi > "Aggiungi alla schermata Home".
+   Dalla volta dopo basta toccare l'icona (con il PC acceso e il file .bat avviato).
+
+OGNI VOLTA
+- Sul PC: doppio clic su "AVVIA PER IPAD.bat" e lascia aperta la finestra nera.
+- Sull'iPad: tocca l'icona (o riapri l'indirizzo). Per spegnere: chiudi la finestra nera sul PC.
+
+COMANDI SULL'IPAD
+- con tastiera collegata: gli stessi tasti del PC (WASD, F, J, K, frecce, 1-8...)
+- guardarsi intorno: trascina col dito sullo schermo (o col trackpad/mouse)
+- in alto a destra: "Menu" (al posto di Esc) e "Operai (F2)"
+- la musica parte dopo il primo tocco; le canzoni sono quelle della cartella "musica"
+  (per aggiungerne: metti gli mp3 nella cartella musica e aggiorna musica\elenco.js,
+  oppure caricali dalla console del gioco)
+
+SE NON VA
+- "Impossibile raggiungere il sito": iPad e PC non sono sulla stessa rete, oppure il
+  firewall blocca la porta 8080 (rilancia il .bat e rispondi SI alla richiesta), oppure la
+  finestra nera sul PC e' stata chiusa.
+- L'indirizzo cambia se il router da' al PC un numero diverso: guarda sempre quello scritto
+  nella finestra nera e, se e' cambiato, rifai l'icona sulla schermata Home.
+- Va a scatti: Menu > grafica "Media". Il PC lento non c'entra: la grafica la fa l'iPad.
+- Il microfono dall'iPad non funziona (Safari lo permette solo su siti https).
+- Il viaggio non c'e' in questa versione: si gioca nel piazzale (Montaggio, Smontaggio, Apri).
+
+Sul PC si puo' giocare anche direttamente: doppio clic su "AVVIA GIOSTRE SALENTO.bat".

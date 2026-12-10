@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Giostre Salento">
+<title>Giostre Salento Simulatore</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --r: #ff3a2a; --ink: #f2f0ec; --dim: #a8a39c; --line: rgba(255,255,255,.14); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: "Bahnschrift", "Segoe UI", sans-serif; color: var(--ink); user-select: none; }
+  #ipadbar { display: none; position: fixed; right: 10px; top: 10px; z-index: 40; gap: 8px; } body.ipad #ipadbar { display: flex; } #ipadbar button { font: inherit; font-size: 15px; padding: 8px 12px; background: rgba(20,20,22,.8); color: #fff; border: 1px solid rgba(255,255,255,.3); border-radius: 6px; }
+  body.ipad { -webkit-touch-callout: none; -webkit-user-select: none; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #load { position: fixed; inset: 0; background: #060607; display: grid; place-content: center; gap: 18px; z-index: 50; transition: opacity .5s; text-align: center; }
+  #load b { font-size: 44px; font-weight: 700; letter-spacing: .01em; }
+  #load i { display: block; width: 360px; height: 3px; background: #222; } #bar { display: block; width: 0; height: 100%; background: var(--r); transition: width .3s; }
+  #ltxt { color: var(--dim); font-size: 15px; }
+  #tip { position: fixed; z-index: 20; pointer-events: none; background: rgba(8,8,9,.86); padding: 7px 12px; font-size: 15px; opacity: 0; transition: opacity .15s; white-space: nowrap; font-variant-numeric: tabular-nums; } #tip:empty { display: none; }
+  #toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 45; pointer-events: none; background: rgba(8,8,9,.84); padding: 9px 18px; font-size: 17px; opacity: 0; transition: opacity .25s; font-variant-numeric: tabular-nums; max-width: 90vw; text-align: center; }
+  #hud { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 18px; display: flex; gap: 6px; align-items: center; z-index: 10; opacity: .22; transition: opacity .2s; } #hud:hover { opacity: 1; } #hud.hide, #hud.hide2, #stat.hide { display: none; }
+  button { font: inherit; color: var(--ink); background: rgba(10,10,12,.72); border: 1px solid var(--line); padding: 8px 13px; font-size: 14px; cursor: pointer; } button:hover { border-color: rgba(255,255,255,.5); } button.on { background: var(--ink); color: #111; border-color: var(--ink); } button:focus-visible { outline: 2px solid var(--r); outline-offset: 2px; } button:disabled { opacity: .3; cursor: default; }
+  #fps { margin-left: auto; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  #cross { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: rgba(255,255,255,.75); display: none; z-index: 9; pointer-events: none; }
+  #stat { position: fixed; left: 18px; top: 18px; z-index: 9; pointer-events: none; display: none; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; max-width: min(620px, 60vw); font-size: 15px; text-shadow: 0 1px 4px #000, 0 0 12px rgba(0,0,0,.7); font-variant-numeric: tabular-nums; } #stat.on { display: flex; } #stat.on.hide { display: none; } #stat b { flex-basis: 100%; font-size: 18px; font-weight: 600; } #stat span { color: #d6d1ca; } #stat i { font-style: normal; color: #fff; font-weight: 600; } #stat ul { margin: 4px 0 0; padding: 0; list-style: none; line-height: 1.55; }
+  #mic { position: fixed; right: 18px; bottom: 74px; width: 330px; z-index: 12; display: none; background: rgba(8,8,9,.80); padding: 12px 16px; font-size: 14px; pointer-events: none; } #mic.on { display: block; } #mic strong { color: #ff5040; font-size: 16px; } #mic .lv { height: 4px; background: #2a2a2c; margin: 8px 0; } #micl { display: block; height: 100%; width: 0; background: #ff5040; } #mict { min-height: 20px; color: #fff; } #micp { list-style: none; margin: 8px 0 0; padding: 0; columns: 1; color: #bdb8b1; line-height: 1.6; } #mic em { font-style: normal; color: #5fe08a; } #mic small { display: block; margin-top: 8px; color: var(--dim); line-height: 1.4; } kbd { font: inherit; color: #111; background: #e8e5df; padding: 0 6px; margin-right: 4px; }
+  #till { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); width: min(620px, 94vw); z-index: 40; display: none; background: #111214; border: 1px solid #2c2d30; padding: 22px 26px; font-size: 16px; font-variant-numeric: tabular-nums; } #till.show { display: block; } #till.side { left: auto; right: 28px; transform: translate(0,-50%); width: min(520px, 44vw); } #till h2 { margin: 0 0 4px; font-size: 22px; } #till p { margin: 8px 0; } #till .big { font-size: 44px; font-weight: 700; margin: 0 0 8px; } #till .bad { color: #ff6a5a; } #till .ok { color: #5fe08a; }
+  .den { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin: 16px 0; } .den > * { display: grid; justify-items: center; gap: 6px; padding: 10px 2px; background: #1a1b1e; border: 1px solid #2c2d30; } .den small { color: var(--dim); font-size: 13px; }
+  .n { display: inline-grid; place-items: center; font-weight: 700; font-size: 17px; color: #1a1a1a; } .b50, .b20, .b10, .b5 { width: 62px; height: 34px; } .b50 { background: #d99a5a; } .b20 { background: #7ea2d6; } .b10 { background: #d98078; } .b5 { background: #a8b0a6; } .c2, .c1, .c05 { width: 36px; height: 36px; border-radius: 50%; } .c2 { background: #c9b26a; box-shadow: inset 0 0 0 6px #b9bcc0; } .c1 { background: #c6c9cc; box-shadow: inset 0 0 0 6px #c9a850; } .c05 { background: #d0aa4e; font-size: 12px; } .notes em { font-style: normal; margin: 0 8px 0 3px; color: var(--dim); }
+  .act { display: flex; flex-wrap: wrap; gap: 8px; } .act .go { background: var(--r); border-color: var(--r); color: #fff; margin: 0; }
+  #menu { position: fixed; inset: 0; z-index: 30; display: none; background: linear-gradient(90deg, rgba(5,5,6,.94) 0, rgba(5,5,6,.86) 40%, rgba(5,5,6,0) 68%); overflow: auto; } #menu.show { display: block; }
+  .in { width: min(680px, 92vw); padding: 6vh 0 5vh 6vw; } h1 { font-size: clamp(44px, 6vw, 76px); line-height: .95; margin: 0 0 14px; font-weight: 700; letter-spacing: -.01em; } .in p { color: #cbc6bf; font-size: 17px; line-height: 1.5; max-width: 54ch; margin: 0 0 24px; }
+  .start { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 30px; } .start button { font-size: 18px; padding: 13px 22px; } .start .grp { display: inline-flex; gap: 6px; align-items: center; padding: 4px 6px 4px 12px; border: 1px solid #ffffff33; border-radius: 12px; } .start .grp i { font-style: normal; opacity: .75; margin-right: 4px; }
+  .row { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; flex-wrap: wrap; } .row span { width: 108px; color: var(--dim); font-size: 15px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 15px; } td { padding: 5px 0; border-top: 1px solid var(--line); vertical-align: top; } td:first-child { width: 190px; color: #fff; } td:last-child { color: #bdb8b1; } .in h2 { font-size: 19px; margin: 28px 0 4px; }
+  #help { position: fixed; right: 18px; top: 18px; width: 420px; max-height: 92vh; overflow: auto; background: rgba(7,7,8,.90); padding: 16px 20px; z-index: 15; display: none; } #help.show { display: block; } #help h2 { margin: 0 0 6px; font-size: 19px; }
+  #rides { display: flex; gap: 10px; align-items: center; margin: 0 0 22px; } #rides button { text-align: left; padding: 12px 18px; } #rides b { display: block; font-size: 19px; } #rides small { font-size: 13px; opacity: .75; } #rides span { color: var(--dim); font-size: 14px; max-width: 22ch; } #rides button.on small { opacity: .6; }
+  #gores { display: none; } #gotr, #gotrr { background: var(--r); border-color: var(--r); color: #fff; } #gotr.nd, #gotrr.nd, #gotr:disabled, #gotrr:disabled { background: #555; border-color: #555; color: #ccc; cursor: not-allowed; opacity: .8; }
+  #map { position: fixed; inset: 0; z-index: 35; display: none; background: #20303a; } #map.show { display: block; } #mapc { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; } #mapc:active { cursor: grabbing; } #mapp { position: absolute; left: 16px; top: 16px; width: 350px; max-height: calc(100vh - 80px); overflow: auto; background: rgba(12,13,15,.93); padding: 14px 18px; font-size: 15px; line-height: 1.4; } #mapp p { margin: 8px 0; } #mapp hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; } .dim { color: var(--dim); } .bad { color: #ff6a5a; } .srch { display: flex; flex-wrap: wrap; gap: 6px; } .srch input { flex: 1 1 100%; font: inherit; background: #1c1e21; color: #fff; border: 1px solid #3a3d42; padding: 9px 11px; } .srch button { padding: 6px 10px; font-size: 13px; } .steps { margin: 8px 0; padding-left: 20px; } .steps li { margin: 4px 0; } .steps em { font-style: normal; color: var(--dim); float: right; margin-left: 8px; }
+  #ditta { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); width: min(640px, 94vw); max-height: 92vh; overflow: auto; z-index: 36; display: none; background: #111214; border: 1px solid #2c2d30; padding: 22px 26px; font-size: 16px; font-variant-numeric: tabular-nums; } #ditta.show { display: block; } #ditta.lato { left: auto; right: 2vw; transform: translate(0,-50%); width: min(560px, 46vw); } #ditta h2 { margin: 0 0 6px; font-size: 22px; } #ditta p { margin: 10px 0; } .prz { display: flex; gap: 14px; } .prz span { background: #0b0c0d; padding: 8px 18px; color: #bbb; font-size: 14px; } .prz b { display: block; color: #ffb02a; font: bold 34px Consolas, monospace; }
+  #map.riun { right: 0; background: none; } #map.riun #mapc { width: 64%; } #map.riun #mapp { left: auto; right: 12px; top: auto; bottom: 12px; width: calc(36% - 24px); max-height: 54vh; } #chat { height: 120px; overflow: auto; background: #0b0c0e; padding: 4px 12px; margin: 10px 0; } #chat p { margin: 5px 0; } #chat b { color: #ffd873; }
+  #viaggio { display: none; } #viaggio.on { display: block; } #viaggio.hide { display: none; } #vmini { position: fixed; left: 18px; bottom: 18px; width: 288px; height: 192px; z-index: 9; border: 2px solid rgba(255,255,255,.25); overflow: hidden; pointer-events: none; } #vmini canvas { width: 100%; height: 100%; display: block; } #vsp { position: fixed; right: 26px; bottom: 18px; z-index: 9; text-align: right; pointer-events: none; text-shadow: 0 1px 6px #000; font-variant-numeric: tabular-nums; } #vsp b { font-size: 64px; line-height: 1; } #vsp i { font-style: normal; margin-left: 6px; color: #ddd; } #vsp em { display: block; font-style: normal; font-size: 20px; color: #7fd0ff; } #vnav { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 9; background: rgba(16,88,58,.94); padding: 10px 22px; display: flex; gap: 4px 18px; align-items: center; flex-wrap: wrap; max-width: 70vw; pointer-events: none; } #vnav b { font-size: 34px; line-height: 1; } #vnav span { font-size: 26px; font-weight: 700; } #vnav em { font-style: normal; font-size: 18px; } #vnav small { color: #cfe8db; font-size: 14px; } #vinfo { position: fixed; left: 18px; top: 18px; z-index: 8; pointer-events: none; text-shadow: 0 1px 4px #000; font-size: 15px; line-height: 1.5; } #stat.on ~ #viaggio #vinfo:not(:empty) { top: auto; bottom: 222px; }
+  #nero { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .35s; z-index: 44; } #carica { position: fixed; inset: 0; z-index: 46; display: none; place-content: center; text-align: center; gap: 10px; font-size: 20px; } #carica.show { display: grid; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><div id="ipadbar"><button id="ipmenu">☰ Menu</button><button id="ipop">Operai (F2)</button></div>
+<div id="cross"></div><div id="tip"></div><div id="toast"></div><div id="stat"></div>
+<div id="mic"><strong>Microfono acceso</strong> (E per spegnere)<div class="lv"><i id="micl"></i></div><div id="mict"></div><ol id="micp"></ol><small>Parla, oppure premi il numero. Maiusc + numero insegna la frase con la tua voce (funziona senza internet).</small></div>
+<div id="till"></div>
+<div id="viaggio"><div id="vmini"></div><div id="vnav"></div><div id="vsp"></div><div id="vinfo"></div></div>
+<div id="map"><canvas id="mapc"></canvas><div id="mapp"></div></div><div id="ditta"></div><div id="nero"></div><div id="carica"><b>Giostre Salento</b><span id="caricat"></span></div>
+<div id="hud"><span id="cams" style="display:flex;gap:6px;flex-wrap:wrap">
+  <button data-c="cassa">1 Cassa</button><button data-c="quadro">2 Quadro</button><button data-c="schermo">3 Schermo luci</button><button data-c="console">4 Console</button><button data-c="bordo">5 A bordo</button><button data-c="drone">6 Drone</button><button data-c="cammina">7 Pedana</button><button data-c="sotto">8 Sotto</button><button data-c="pubblico">9 Pubblico</button><button data-c="gruppo">0 Gruppo</button></span><span id="fps"></span></div>
+<div id="help"><h2>Comandi</h2><table>
+<tr><td>W A S D</td><td>cammina (Maiusc corre, Spazio salta, Q abbassati)</td></tr><tr><td>Clic</td><td>guarda col mouse; Tab libera il cursore</td></tr><tr><td>Clic / F</td><td>levette, porta, cassetti, sportello, sgabello, divano, pochette, furgone, clienti, operaio, sicure</td></tr><tr><td>Trascina / rotella</td><td>potenziometri e cursori</td></tr>
+<tr><td>E</td><td>microfono acceso / spento (da acceso: parla o premi 1–8)</td></tr><tr><td>G  M</td><td>generale, motori</td></tr><tr><td>C  V  B</td><td>croci rossa+blu, verde+gialla, tutte</td></tr><tr><td>↑ ↓   ← →</td><td>velocità piatto, velocità croci</td></tr><tr><td>N</td><td>direzione delle croci</td></tr><tr><td>Z  X  Backspace</td><td>freno piatto, freno stelle, emergenza</td></tr><tr><td>I</td><td>chiama / manda via il cassiere</td></tr><tr><td>F1</td><td>ditta (nel viaggio): soldi, gruppo, macchina, riposo, smontaggio</td></tr><tr><td>F2</td><td>operai: chiamarne altri, mandarli via, pagarli</td></tr><tr><td>J  K  Y  Q  R  U</td><td>luci LED, fari bianchi, fari vetture, palla centrale, luci cassa, fumo</td></tr><tr><td>, e .</td><td>programma luci precedente / successivo</td></tr><tr><td>P  [  ]</td><td>musica, brano prima, brano dopo</td></tr><tr><td>O  T</td><td>torcia, notte / sera / giorno</td></tr><tr><td>H  L  F11  Esc</td><td>aiuto, nascondi scritte, schermo intero, menu</td></tr></table></div>
+<div id="menu"><div class="in">
+  <h1>Giostre Salento Simulatore</h1>
+  <p>Scegli la giostra, montala, aprila, fai i giri e smontala. Oppure parti dal deposito e porta il convoglio sulle strade del Salento fino alla piazza.</p>
+  <div id="rides"></div>
+  <div class="start"><button id="gotrr">Riprendi il viaggio</button><button id="gotr">Nuovo viaggio dal deposito</button><span class="grp"><i>Piazzale</i><button id="goasm">Montaggio</button><button id="godis">Smontaggio</button><button id="go">Apri</button></span><button id="gores">Riprendi il montaggio</button></div>
+  <div class="row"><span>Grafica</span><button data-q="auto">Auto</button><button data-q="media">Media</button><button data-q="alta">Alta</button><button data-q="ultra">Ultra</button></div>
+  <div class="row"><span>Orario</span><button data-t="notte">Notte</button><button data-t="sera">Sera</button><button data-t="giorno">Giorno</button></div>
+  <h2>Come si fa un giro</h2>
+  <table id="guida">
+    <tr><td>1. Gruppo elettrogeno</td><td>dietro alla giostra: pulsante verde AVVIA (0 ti porta lì)</td></tr>
+    <tr><td>2. GENERALE, MOTORI</td><td>le protezioni dei vetri si alzano da sole</td></tr>
+    <tr><td>3. Giro di prova</td><td>a vuoto: le due levette delle croci, piatto e croci almeno a 3, poi ferma tutto</td></tr>
+    <tr><td>4. Biglietti</td><td>i clienti fanno la fila davanti allo sportello: F e ti siedi, il vetro si alza, prendi i soldi e dai i biglietti, anche durante il giro. I chiama un cassiere</td></tr>
+    <tr><td>5. Microfono (E)</td><td>«dai ragazzi si inizia», «ci sono altri giri»: la gente si avvicina e sale</td></tr>
+    <tr><td>6. «Vai, chiudi»</td><td>l’operaio chiude le sicure, ritira i biglietti e te li porta</td></tr>
+    <tr><td>Sicure a mano</td><td>a giostra ferma sali sul piatto: F davanti a una gondola chiude o apre la sicura</td></tr>
+    <tr><td>«Promozione 2 euro»</td><td>cambia il prezzo e arriva più folla; «fine promozione» rimette quello di prima</td></tr>
+    <tr><td>Soldi</td><td>cassetto dei soldi: incasso nella pochette, poi portala al furgone (a destra, fuori) o paga gli operai (F davanti a loro o F2, decidi tu quanto)</td></tr>
+    <tr><td>7. Giro</td><td>destra = piatto, sinistra = croci. A giostra ferma e croci giù l’operaio apre e la gente scende</td></tr>
+  </table>
+  <p style="margin-top:18px">H mostra tutti i tasti. Esc riapre questo menu.</p>
+  <p style="font-size:13px;color:var(--dim)">Strade, paesi ed edifici: © OpenStreetMap contributors (ODbL). Foto aeree: Ortofoto 2019 Regione Puglia / AGEA. Altimetria: SRTM / Terrain Tiles.</p>
+</div></div>
+<input id="file" type="file" accept="audio/*" multiple style="display:none">
+<div id="load"><b>Giostre Salento Simulatore</b><i><em id="bar"></em></i><span id="ltxt">Avvio…</span></div>
+<script src="musica/elenco.js" onerror="this.remove()"></script>
+<script src="viaggio.config.js"></script>
+<script src="multi.config.js"></script>
+<script>
+  // in locale (file://, localhost o rete di casa, es. l'iPad su AVVIA PER IPAD) e solo se c'e': la configurazione locale (non pubblicata, vedi viaggio.config.locale.esempio.js)
+  if (location.protocol === "file:" || /^(localhost|127\.0\.0\.1|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(location.hostname))
+    document.write('<script src="viaggio.config.locale.js" onerror="this.remove()"><\/script>');
+</script>
+<script src="game.js"></script>
+</body>
+</html>
