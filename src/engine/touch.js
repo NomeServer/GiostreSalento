@@ -26,6 +26,14 @@ body.touch #tc{display:block}
 #tc.drv .tc-joy{left:calc(330px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom))}
 #tc.drv .tc-r{bottom:calc(120px + env(safe-area-inset-bottom))}
 #tc.drv .tc-top{top:calc(64px + env(safe-area-inset-top))}
+/* microfono: il pannello si tocca (frasi, spegni) e sta in alto a destra, lontano dai comandi */
+#mic .tt{display:none}
+body.touch #mic .tt{display:block} body.touch #mic .kb, body.touch #mic kbd{display:none}
+body.touch #mic{pointer-events:auto;top:calc(62px + env(safe-area-inset-top));bottom:auto;right:10px;width:min(340px,58vw);max-height:calc(100% - 230px);overflow:auto;z-index:37}
+body.touch #micp li{padding:7px 8px;margin:3px 0;border:1px solid rgba(255,255,255,.22);border-radius:8px;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+body.touch #micp li.giu{background:rgba(224,48,42,.6)}
+body.touch #micoff{margin:8px 0 4px;width:100%;min-height:44px}
+#ipadbar button.mon{background:rgba(224,48,42,.85);border-color:#e0302a}
 /* menu aperto: la barra delle camere non ci va sopra */
 body.touch:has(#menu.show) #hud{display:none}
 /* menu: bottoni grandi abbastanza per il dito */
@@ -77,6 +85,7 @@ export function buildTouch(G) {
   bar.appendChild(bAltro);
   bAltro.onclick = () => altro.classList.toggle("show");
 
+
   // ---------- quando: al primo tocco, o subito se lo schermo e' touch ----------
   const on = () => document.body.classList.add("touch");
   if (matchMedia("(pointer: coarse)").matches) on();
@@ -120,6 +129,43 @@ export function buildTouch(G) {
     return b;
   }
   const direct = (code) => (v) => (G.keys[code] = v); // senza evento (Q = abbassati, che come tasto accende anche la palla)
+
+  // microfono: acceso/spento dal bottone (click: il permesso del microfono vuole un gesto vero)
+  const bMic = document.createElement("button");
+  bMic.textContent = "🎤 Microfono";
+  bar.insertBefore(bMic, bAltro);
+  bMic.onclick = () => G.micSet(!G.mic());
+  setInterval(() => bMic.classList.toggle("mon", G.mic()), 300);
+  // pannello del microfono: tocca una frase = la dici; tienila premuta = la insegni con la tua voce
+  const micBox = $("#mic");
+  stop(micBox);
+  $("#micoff").onclick = () => G.micSet(false);
+  let lpT = 0,
+    lpDone = false;
+  const frase = (e) => {
+    const li = e.target.closest && e.target.closest("#micp li");
+    return li ? [...li.parentNode.children].indexOf(li) : -1;
+  };
+  micBox.addEventListener("pointerdown", (e) => {
+    const i = frase(e);
+    if (i < 0) return;
+    const li = e.target.closest("li");
+    li.classList.add("giu");
+    lpDone = false;
+    clearTimeout(lpT);
+    lpT = setTimeout(() => {
+      lpDone = true;
+      G.voice.teach(i);
+    }, 650);
+  });
+  const fine = (e, dici) => {
+    clearTimeout(lpT);
+    for (const l of micBox.querySelectorAll("li.giu")) l.classList.remove("giu");
+    const i = frase(e);
+    if (dici && i >= 0 && !lpDone) G.voice.phrase(i);
+  };
+  micBox.addEventListener("pointerup", (e) => fine(e, true));
+  micBox.addEventListener("pointercancel", (e) => fine(e, false));
 
   // ---------- joystick: a piedi = WASD (+ corsa in fondo); alla guida = sterzo analogico ----------
   let jx = 0,
@@ -177,7 +223,7 @@ export function buildTouch(G) {
     const J = G.J(),
       inJ = !!(J && J.on),
       rows = [
-        [["Microfono", "KeyE"], ["Cassiere auto", "KeyI"], ["Torcia", "KeyO"], ["Orario", "KeyT"]],
+        [["Cassiere auto", "KeyI"], ["Torcia", "KeyO"], ["Orario", "KeyT"]],
         [["Musica ▶/❚❚", "KeyP"], ["◀ Brano", "BracketLeft"], ["Brano ▶", "BracketRight"]],
         [["◀ Luci", "Comma"], ["Luci ▶", "Period"]],
         inJ ? [["Mappa", "KeyM"], ["Ditta", "F1"], ["Fine piazza", "KeyJ"]] : [],
@@ -188,11 +234,6 @@ export function buildTouch(G) {
       if (!r.length) continue;
       const d = document.createElement("div");
       for (const [l, c] of r) d.appendChild(btn(l, c));
-      altro.appendChild(d);
-    }
-    if (G.mic()) {
-      const d = document.createElement("div");
-      for (let i = 1; i <= 8; i++) d.appendChild(btn("Frase " + i, "Digit" + i));
       altro.appendChild(d);
     }
   }

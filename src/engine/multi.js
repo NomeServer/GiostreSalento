@@ -30,7 +30,7 @@ export function buildMulti(X) {
   const SRV = String((window.MULTI && window.MULTI.server) || "").trim();
   const solo = !SRV;
   // con il server: chi lo apre in locale ospita, chi apre il link dell'amico entra come ospite
-  // (?solo = da soli anche da un altro dispositivo, es. iPad con AVVIA PER IPAD.bat; ?ospite = forza ospite)
+  // (?solo = da soli anche da un altro dispositivo, es. iPad sulla rete di casa; ?ospite = forza ospite)
   const local =
     solo ||
     ((/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || location.protocol === "file:" || new URLSearchParams(location.search).has("solo")) &&

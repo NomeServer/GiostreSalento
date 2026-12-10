@@ -1,5 +1,5 @@
 GIOSTRE SALENTO SIMULATORE
-Apri "AVVIA GIOSTRE SALENTO.bat".
+Gioca dal sito: https://nomeserver.github.io/GiostreSalento/ (oppure apri index.html dopo "node build.mjs").
 
 VIAGGIO (Nuovo viaggio / Riprendi il viaggio)
  Nuovo viaggio dal deposito. Scania blu a 3 assi col Crazy Dance, Scania rosso a 2 assi col rimorchio bianco, la macchina e gli altri giostrai.
@@ -59,18 +59,10 @@ Modificare il gioco: sorgenti in src, poi "npm install" e "npm run build".
 DATI (mappe del viaggio: cartella Viaggio\dati, FUORI dal progetto)
  Il viaggio (codice e mappe) sta in ..\Viaggio, repository a parte. In locale lo trova viaggio.config.locale.js
  (copia di viaggio.config.locale.esempio.js); online viaggio.config.js non ha origine e il viaggio risulta non disponibile.
- node build.mjs fa game.js, rides/ e ..\Viaggioiaggio.js insieme (stessa versione: se non combaciano il viaggio non parte).
+ node build.mjs fa game.js, rides/ e ..\Viaggio\viaggio.js insieme (stessa versione: se non combaciano il viaggio non parte).
  Strade, paesi ed edifici: (c) OpenStreetMap contributors, licenza ODbL. Foto aeree: Ortofoto 2019 Regione Puglia / AGEA (servizio WMS pubblico). Altimetria: SRTM / Terrain Tiles. Uso personale.
 PER AGGIUNGERE UNA GIOSTRA: vedi src/rides.js
 
-GIOCARE IN DUE (host + amico)
- 1. Apri la cartella del gioco in Visual Studio Code, Terminale -> scrivi:  npm install   (solo la prima volta), poi:  npm run dev
- 2. Apri il gioco come sempre (AVVIA GIOSTRE SALENTO.bat). Nel menu premi «Ospita un amico».
- 3. In VS Code, scheda PORTE: inoltra la porta 8080, tasto destro -> Visibilità porta -> Pubblica. Copia il link e mandalo all'amico.
- 4. L'amico apre il link, scrive il suo nome e chiede di entrare. A te compare «… vuole entrare»: Accetta o Rifiuta.
- 5. L'amico segue quello che fai tu: menu, montaggio/smontaggio nel piazzale, prova libera, viaggio (sale a bordo del mezzo che guidi).
-    Cammina per conto suo, vi vedete col nome sopra la testa, può usare levette e comandi della giostra e fare i lavori del montaggio.
-    Se cambi giostra, il suo gioco si ricarica con la stessa giostra. I salvataggi restano sul computer dell'host.
- Le mappe arrivano all'amico dal tuo computer: la prima volta le zone nuove possono metterci un po' a comparire.
+NOTE SULLE GIOSTRE
  Free Style: la pochette si lascia nella cassaforte sul collo d'oca del rimorchio. Montaggio: dopo i bulloni dell'anta lato ruote (quella col motore) si attacca lo spinotto del motore.
  Crazy Dance in viaggio: rimorchio largo con le curve del piatto accanto al piatto (sopra ai quadri, sui sostegni), contenitore rosso, sostegno del rosone col motore (da montato si alza in pendenza).

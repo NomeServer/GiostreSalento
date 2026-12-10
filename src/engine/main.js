@@ -3331,6 +3331,8 @@ async function boot() {
     menuOpen: () => menuOpen,
     till,
     mic: () => !!ctl.mic.on,
+    micSet: (v) => toggle("mic", v),
+    voice,
     mouseOff: () => mouse.set(9, 9),
   });
   $("#ipmenu").onclick = () => menu(!menuOpen);

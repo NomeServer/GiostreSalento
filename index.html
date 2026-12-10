@@ -50,7 +50,7 @@
 <body>
 <canvas id="c"></canvas><div id="ipadbar"><button id="ipmenu">☰ Menu</button><button id="ipop">Operai (F2)</button></div>
 <div id="cross"></div><div id="tip"></div><div id="toast"></div><div id="stat"></div>
-<div id="mic"><strong>Microfono acceso</strong> (E per spegnere)<div class="lv"><i id="micl"></i></div><div id="mict"></div><ol id="micp"></ol><small>Parla, oppure premi il numero. Maiusc + numero insegna la frase con la tua voce (funziona senza internet).</small></div>
+<div id="mic"><strong>Microfono acceso</strong> <span class="kb">(E per spegnere)</span><button id="micoff" class="tt">Spegni il microfono</button><div class="lv"><i id="micl"></i></div><div id="mict"></div><ol id="micp"></ol><small class="kb">Parla, oppure premi il numero. Maiusc + numero insegna la frase con la tua voce (funziona senza internet).</small><small class="tt">Parla, oppure tocca una frase. Tieni premuta una frase per insegnarla con la tua voce (funziona senza internet).</small></div>
 <div id="till"></div>
 <div id="viaggio"><div id="vmini"></div><div id="vnav"></div><div id="vsp"></div><div id="vinfo"></div></div>
 <div id="map"><canvas id="mapc"></canvas><div id="mapp"></div></div><div id="ditta"></div><div id="nero"></div><div id="carica"><b>Giostre Salento</b><span id="caricat"></span></div>
@@ -88,7 +88,7 @@
 <script src="viaggio.config.js"></script>
 <script src="multi.config.js"></script>
 <script>
-  // in locale (file://, localhost o rete di casa, es. l'iPad su AVVIA PER IPAD) e solo se c'e': la configurazione locale (non pubblicata, vedi viaggio.config.locale.esempio.js)
+  // in locale (file://, localhost o rete di casa, es. l'iPad sul server di casa) e solo se c'e': la configurazione locale (non pubblicata, vedi viaggio.config.locale.esempio.js)
   if (location.protocol === "file:" || /^(localhost|127\.0\.0\.1|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(location.hostname))
     document.write('<script src="viaggio.config.locale.js" onerror="this.remove()"><\/script>');
 </script>

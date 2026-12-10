@@ -88,7 +88,7 @@ export function buildVoice(on, saved, keep) {
   };
   function startRec() {
     if (!SR) {
-      V.status = "riconoscimento vocale non disponibile: usa i numeri 1-8";
+      V.status = "riconoscimento vocale non disponibile: usa le frasi (numeri 1-8 o tocco)";
       return;
     }
     try {
@@ -121,7 +121,7 @@ export function buildVoice(on, saved, keep) {
           e.error === "network"
             ? "riconoscimento online non disponibile: insegna le frasi con Maiusc+1…8, oppure premi 1–8"
             : e.error === "not-allowed" || e.error === "service-not-allowed"
-              ? "permesso microfono negato: usa i numeri 1-8"
+              ? "permesso microfono negato: usa le frasi (numeri 1-8 o tocco)"
               : "voce: " + e.error;
         V.dead = true;
         on.status && on.status(V.status);
@@ -138,7 +138,7 @@ export function buildVoice(on, saved, keep) {
       r.start();
       V.status = "ti ascolto";
     } catch (e) {
-      V.status = "voce non disponibile: usa i numeri 1-8";
+      V.status = "voce non disponibile: usa le frasi (numeri 1-8 o tocco)";
     }
   }
   const seg = new Segmenter((x) => {
@@ -202,6 +202,7 @@ export function buildVoice(on, saved, keep) {
         return;
       }
       ac = ac || new AudioContext();
+      if (ac.state === "suspended") ac.resume(); // iPad: l'audio nato dopo un'attesa parte sospeso
       const s = ac.createMediaStreamSource(V.stream);
       an = ac.createAnalyser();
       an.fftSize = 512;
@@ -220,7 +221,7 @@ export function buildVoice(on, saved, keep) {
         if (V.onPCM && V.talk > 0.3) V.onPCM(r);
       };
     } catch (e) {
-      if (!V.rec || V.dead) V.status = "microfono non disponibile: usa i numeri 1-8";
+      if (!V.rec || V.dead) V.status = "microfono non disponibile: usa le frasi (numeri 1-8 o tocco)";
     }
   };
   V.phrase = (i) => {

@@ -175,7 +175,7 @@ wss.on("error", () => {
 });
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`\n  Giostre Salento Simulatore - gioco in due`);
-  console.log(`  Tu (host): apri il gioco come sempre (AVVIA GIOSTRE SALENTO.bat) oppure http://localhost:${PORT}`);
+  console.log(`  Tu (host): apri http://localhost:${PORT}`);
   console.log(`            nel menu premi «Ospita un amico».`);
   console.log(`  Amico:    VS Code -> scheda PORTE -> porta ${PORT} -> visibilita' Pubblica -> copia il link e mandalo.\n`);
 });
