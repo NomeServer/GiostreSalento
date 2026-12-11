@@ -19,6 +19,7 @@ Per lanciarne più insieme, usa porte diverse.
 | `vicini.mjs` | comandi vicini nel mini quadro (iPad Air) e quale viene preso al posto di quale col dito |
 | `conferma.mjs` | Crazy: conferma al rilascio sui quattro (Generale, Motori, Alza croci), scorrere, annullare; gli altri scattano al tocco-giù; prova del dito con e senza conferma |
 | `sincrono.mjs` | senza ritardo aggiunto: lo stato cambia dentro lo stesso evento pointerdown (i quattro solo al rilascio) |
+| `brani.mjs` | I miei brani (menu → Musica): selettore di file, IndexedDB, scarti, play solo al tocco (come iOS), ricarica, file svuotati = "da ricaricare", cancellazione; su PC unione con musica/. Usa 3 file della cartella musica/ locale |
 
 Gli script aprono il gioco con `?dev=1`: senza quel parametro gli agganci `window.__cds` non esistono (sito pubblico).
 Le impostazioni del gioco stanno nel profilo, non in `localStorage`: gli script cliccano i bottoni `[data-q]` e `[data-tc]`.

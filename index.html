@@ -45,6 +45,11 @@
   #map.riun { right: 0; background: none; } #map.riun #mapc { width: 64%; } #map.riun #mapp { left: auto; right: 12px; top: auto; bottom: 12px; width: calc(36% - 24px); max-height: 54vh; } #chat { height: 120px; overflow: auto; background: #0b0c0e; padding: 4px 12px; margin: 10px 0; } #chat p { margin: 5px 0; } #chat b { color: #ffd873; }
   #viaggio { display: none; } #viaggio.on { display: block; } #viaggio.hide { display: none; } #vmini { position: fixed; left: 18px; bottom: 18px; width: 288px; height: 192px; z-index: 9; border: 2px solid rgba(255,255,255,.25); overflow: hidden; pointer-events: none; } #vmini canvas { width: 100%; height: 100%; display: block; } #vsp { position: fixed; right: 26px; bottom: 18px; z-index: 9; text-align: right; pointer-events: none; text-shadow: 0 1px 6px #000; font-variant-numeric: tabular-nums; } #vsp b { font-size: 64px; line-height: 1; } #vsp i { font-style: normal; margin-left: 6px; color: #ddd; } #vsp em { display: block; font-style: normal; font-size: 20px; color: #7fd0ff; } #vnav { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 9; background: rgba(16,88,58,.94); padding: 10px 22px; display: flex; gap: 4px 18px; align-items: center; flex-wrap: wrap; max-width: 70vw; pointer-events: none; } #vnav b { font-size: 34px; line-height: 1; } #vnav span { font-size: 26px; font-weight: 700; } #vnav em { font-style: normal; font-size: 18px; } #vnav small { color: #cfe8db; font-size: 14px; } #vinfo { position: fixed; left: 18px; top: 18px; z-index: 8; pointer-events: none; text-shadow: 0 1px 4px #000; font-size: 15px; line-height: 1.5; } #stat.on ~ #viaggio #vinfo:not(:empty) { top: auto; bottom: 222px; }
   #nero { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .35s; z-index: 44; } #carica { position: fixed; inset: 0; z-index: 46; display: none; place-content: center; text-align: center; gap: 10px; font-size: 20px; } #carica.show { display: grid; }
+  /* musica: i miei brani (src/engine/mybrani.js) */
+  .row label.btn { position: relative; overflow: hidden; color: var(--ink); background: rgba(10,10,12,.72); border: 1px solid var(--line); padding: 8px 13px; font-size: 14px; cursor: pointer; } .row label.btn input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; font-size: 0; }
+  #brani { margin: 2px 0 14px 114px; max-width: 560px; padding: 10px 12px; border: 1px solid var(--line); background: rgba(10,10,12,.6); font-size: 14px; } #brani .bar { height: 6px; background: #ffffff1c; margin: 6px 0 4px; } #brani .bar i { display: block; height: 100%; width: 0; background: var(--ink); }
+  #mbspazio { color: var(--dim); font-size: 13px; } #mbscarti { color: #f0b37a; margin: 8px 0; } #mbol { list-style: none; padding: 0; margin: 8px 0; max-height: 260px; overflow: auto; } #mbol li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid var(--line); } #mbol li span { flex: 1; } #mbol li small { color: var(--dim); } #mbol li.miss span { opacity: .55; } #mbol li.miss small { color: #f0b37a; } #mbol .mbx { padding: 2px 10px; font-size: 16px; } #brani p { margin: 6px 0 0; color: var(--dim); font-size: 12px; }
+  #mplay { position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 46; font-size: 16px; padding: 9px 18px; background: rgba(20,20,22,.86); border-radius: 6px; } #mplay[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -66,6 +71,14 @@
   <div class="start"><button id="gotrr">Riprendi il viaggio</button><button id="gotr">Nuovo viaggio dal deposito</button><span class="grp"><i>Piazzale</i><button id="goasm">Montaggio</button><button id="godis">Smontaggio</button><button id="go">Apri</button></span><button id="gores">Riprendi il montaggio</button></div>
   <div class="row"><span>Grafica</span><button data-q="auto">Auto</button><button data-q="media">Media</button><button data-q="alta">Alta</button><button data-q="ultra">Ultra</button></div>
   <div class="row"><span>Comandi touch</span><button data-tc="auto">Auto</button><button data-tc="si">Sì</button><button data-tc="no">No</button></div>
+  <div class="row"><span>Musica</span><label class="btn">Aggiungi musica<input id="mfile" type="file" multiple accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a"></label><button id="mblist">I miei brani</button><button id="mgo">▶ Suona</button></div>
+  <div id="brani" hidden>
+    <div id="mbspazio"></div><div class="bar"><i id="mbbar"></i></div>
+    <div id="mbscarti" hidden></div>
+    <ol id="mbol"></ol>
+    <button id="mball">Cancella tutti</button>
+    <p>I brani restano su questo dispositivo: non vanno su internet né all’altro giocatore. Sul PC si sommano a quelli della cartella musica/.</p>
+  </div>
   <div class="row"><span>Orario</span><button data-t="notte">Notte</button><button data-t="sera">Sera</button><button data-t="giorno">Giorno</button></div>
   <h2>Come si fa un giro</h2>
   <table id="guida">
@@ -83,7 +96,8 @@
   <p style="margin-top:18px">H mostra tutti i tasti. Esc riapre questo menu.</p>
   <p style="font-size:13px;color:var(--dim)">Strade, paesi ed edifici: © OpenStreetMap contributors (ODbL). Foto aeree: Ortofoto 2019 Regione Puglia / AGEA. Altimetria: SRTM / Terrain Tiles.</p>
 </div></div>
-<input id="file" type="file" accept="audio/*" multiple style="display:none">
+<input id="file" type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a" multiple style="display:none">
+<button id="mplay" hidden>▶ Musica</button>
 <div id="load"><b>Giostre Salento Simulatore</b><i><em id="bar"></em></i><span id="ltxt">Avvio…</span></div>
 <script src="musica/elenco.js" onerror="this.remove()"></script>
 <script src="viaggio.config.js"></script>

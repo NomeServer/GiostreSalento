@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { store, diario } from "./profile.js";
 import "./gs_mods.js"; // i moduli del motore a disposizione dei pacchetti delle giostre (lo scrive build.mjs)
 import { buildMulti } from "./multi.js";
+import { buildBrani } from "./mybrani.js";
 import { buildProfileUI } from "./profile_ui.js";
 import { staleFrozen } from "./freeze.js";
 import * as FREEZE from "./freeze.js";
@@ -443,11 +444,46 @@ async function boot() {
     $("#toast").style.opacity = 1;
     toastT = s;
   };
-  // niente canzoni (cartella musica/ vuota o assente, come sul sito pubblicato): lo si dice una volta sola
-  if (!audio.libN && !store.getItem("musicaAvviso")) {
-    store.setItem("musicaAvviso", 1);
-    setTimeout(() => toast("Nessuna canzone: carica i tuoi mp3 dalla console (bottone dei file). In locale: mettili in musica/ e rifai node build.mjs", 10), 4000);
-  }
+  // i miei brani (menu -> Musica -> Aggiungi musica): file scelti dal giocatore, salvati solo su questo dispositivo.
+  // Si sommano alle canzoni di musica/ (elenco.js, il percorso del PC), non le sostituiscono.
+  const brani = buildBrani({ audio, toast, $, cambia: () => mplay() });
+  // play visibile: su iOS un brano parte solo da un tocco vero, quindi finche' in questa visita non ne e' partito uno
+  // c'e' il bottone "Musica" in alto (e "Suona" nel menu)
+  let musOk = false;
+  const mplay = () => ($("#mplay").hidden = musOk || !audio.user.length);
+  audio.onPlaying = () => ((musOk = true), mplay());
+  audio.onBlocked = () => {
+    musOk = false;
+    mplay();
+    toast("Tocca ▶ Musica per far partire i brani", 4);
+  };
+  const musGo = () => {
+    audio.init();
+    if (!audio.user.length) return toast("Nessun brano: Aggiungi musica (mp3 o m4a)", 3);
+    if (audio.curUser()) {
+      if (!audio.playing) audio.play();
+    } else audio.randomLib(true);
+    audio.shuffle = true;
+    toast("♪ " + audio.title(), 3);
+  };
+  $("#mplay").onclick = musGo;
+  $("#mgo").onclick = musGo;
+  brani.carica().then((n) => {
+    if (n && !audio.libN) {
+      audio.libDefault = true;
+      if (audio.ready && !audio.libDone) {
+        audio.libDone = 1;
+        audio.shuffle = true;
+        audio.randomLib(false);
+      }
+    }
+    mplay();
+    // niente canzoni (cartella musica/ vuota o assente, come sul sito pubblicato, e nessun brano mio): lo si dice una volta sola
+    if (!audio.user.length && !store.getItem("musicaAvviso2")) {
+      store.setItem("musicaAvviso2", 1);
+      setTimeout(() => toast("Nessuna canzone: ☰ Menu (Esc) → Musica → Aggiungi musica, mp3 o m4a dal dispositivo", 10), 4000);
+    }
+  });
   ctl.vol.v = cfg.vol;
   ctl.bassi.v = cfg.bassi;
   ctl.alti.v = cfg.alti;
@@ -1238,20 +1274,17 @@ async function boot() {
       audio.click(1.4);
     } else if (id === "load") $("#file").click();
   }
+  // bottone dei file della console: stesso percorso di "Aggiungi musica" del menu (salvati sul dispositivo)
   $("#file").onchange = (e) => {
-    if (e.target.files.length) {
-      audio.addFiles([...e.target.files]);
-      toast("♪ " + audio.title());
-    }
+    const f = [...e.target.files];
+    e.target.value = "";
+    if (f.length) brani.aggiungi(f);
   };
   addEventListener("dragover", (e) => e.preventDefault());
   addEventListener("drop", (e) => {
     e.preventDefault();
-    const f = [...e.dataTransfer.files].filter((q) => q.type.startsWith("audio"));
-    if (f.length) {
-      audio.addFiles(f);
-      toast("♪ " + audio.title());
-    }
+    const f = [...e.dataTransfer.files];
+    if (f.length) brani.aggiungi(f);
   });
   function scr(h, fl) {
     if (!h) return;
@@ -2413,22 +2446,9 @@ async function boot() {
   let MINI = null; // mini quadro del touch (minipanel.js)
   const locked = () => !!document.pointerLockElement,
     ui = () => menuOpen || till.isOpen() || !!(J && J.on && J.isOpen());
-  // file mp3 scelti dal giocatore (console delle altre giostre)
-  function pickFiles(cb) {
-    const i = document.createElement("input");
-    i.type = "file";
-    i.accept = "audio/*";
-    i.multiple = true;
-    i.onchange = () => {
-      if (i.files && i.files.length) cb([...i.files]);
-    };
-    if (document.pointerLockElement) document.exitPointerLock();
-    i.click();
-  }
   const kitApi = (k) => ({
     toast,
     click: (q) => audio.click(q),
-    pickFiles,
     name: { crazy: "il Crazy Dance", freestyle: "il Free Style", kamikaze: "il Kamikaze", frysbee: "il Frysbee" }[k.kind],
   });
   // ogni fotogramma: le casse delle giostre dei compagni (schermi, console, musica, ritorno in automatico)
@@ -2573,14 +2593,10 @@ async function boot() {
       if (!drag) drag = { none: 1 };
       return;
     }
-    // console dell'altro giocatore: lo schermo lo tocco io, il comando va a lui (anche gli mp3 che ci metto)
+    // console dell'altro giocatore: lo schermo lo tocco io, il comando va a lui. I miei file audio no: restano sul mio dispositivo
     if (p.remote && c.type === "dj" && REM && REM.dj && A2 && NET) {
       const q = REM.dj.pick(p.h.uv.x, p.h.uv.y, A2);
-      if (q && q.k === "load")
-        pickFiles((files) => {
-          for (const f of files) NET.mp3To && NET.mp3To(f);
-          toast("Mando i brani alla console dell’altro…", 3);
-        });
+      if (q && q.k === "load") toast("I tuoi brani restano sul tuo dispositivo: non si mettono nella console dell’altro", 4);
       else if (q) NET.djTo && NET.djTo(q.k === "track" ? { k: "track", n: A2.names()[q.i] } : q);
       if (!drag) drag = { none: 1 };
       return;
@@ -4050,6 +4066,8 @@ REC ${f((now - DBG.rec.t0) / 1000, 0)}/60 s`;
     get mini() {
       return MINI && MINI.test;
     },
+    audio,
+    brani,
     perf: {
       stats: () => dbgStats(),
       start: (sec, tag) => {
@@ -4279,20 +4297,12 @@ REC ${f((now - DBG.rec.t0) / 1000, 0)}/60 s`;
       }
     },
     scrHit: (h, fl) => scr(h, fl),
-    // console toccata dall'altro giocatore sulla mia cassa: brano scelto per nome, mp3 suoi messi nella mia console
+    // console toccata dall'altro giocatore sulla mia cassa: brano scelto per nome (i suoi file non arrivano mai)
     djHit: (q) => {
       if (q.k === "track") {
         const i = audio.names().indexOf(q.n);
         if (i >= 0) djHit({ k: "track", i });
       } else if (q.k !== "load") djHit(q);
-    },
-    mp3Add: (n, type, url) => {
-      fetch(url)
-        .then((r) => r.blob())
-        .then((b) => {
-          audio.addFiles([new File([b], n + ".mp3", { type: type || "audio/mpeg" })]);
-          toast("♪ L’altro ha messo nella tua console: " + n, 3);
-        });
     },
     // la mia giostra per l'altro: pezzi mossi, colori, musica
     mirrorOut: (full) => {
@@ -4426,13 +4436,6 @@ REC ${f((now - DBG.rec.t0) / 1000, 0)}/60 s`;
         s.start(t0);
         VC.t = t0 + ab.duration;
       } catch (e) {}
-    },
-    remoteMp3: (id, n, url) => {
-      if (!A2) {
-        A2 = buildAudio2();
-        A2.init();
-      }
-      A2.addRemote(id, n, url);
     },
     ownStart: async () => {
       const inj = sessionStorage.getItem("swapInj");

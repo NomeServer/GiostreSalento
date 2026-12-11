@@ -219,9 +219,6 @@ export function buildMulti(X) {
       else if (m.k === "asm") X.asm.netDo && X.asm.netDo(m.id);
       else if (m.k === "scr") X.scrHit(m.hit, m.fl);
       else if (m.k === "dj") X.djHit && X.djHit(m.q);
-      else if (m.k === "mp3add")
-        X.mp3Add &&
-          X.mp3Add(m.n, m.type, URL.createObjectURL(new Blob([Uint8Array.from(atob(m.d), (c) => c.charCodeAt(0))], { type: m.type })));
       else if (m.k === "act") X.act(m.a, m.id, m.b, (N.peers.get(m.from) || {}).name);
       else if (m.k === "own") {
         N.ownPeer = m.from;
@@ -231,12 +228,7 @@ export function buildMulti(X) {
       else if (m.k === "vc") {
         X.voiceIn && X.voiceIn(m.d, m.from);
         send({ t: "vc", d: m.d, from: m.from });
-      } else if (m.k === "mp3")
-        X.remoteMp3(
-          m.id,
-          m.n,
-          URL.createObjectURL(new Blob([Uint8Array.from(atob(m.d), (c) => c.charCodeAt(0))], { type: m.type })),
-        );
+      }
     } finally {
       N.remote = 0;
     }
@@ -339,14 +331,6 @@ export function buildMulti(X) {
       if (m.from !== N.me) X.voiceIn && X.voiceIn(m.d, m.from);
     } else if (m.t === "cmd") {
       input(m);
-    } else if (m.t === "mp3") {
-      const b = Uint8Array.from(atob(m.d), (c) => c.charCodeAt(0)),
-        url = URL.createObjectURL(new Blob([b], { type: m.type }));
-      if (N.own) X.remoteMp3(m.id, m.n, url);
-      else {
-        X.audio.addRemote(m.id, m.n, url);
-        X.toast("♪ " + m.n, 2.5);
-      }
     } else if (m.t === "st") guestState(m);
   }
   N.ctl = (id) => {
@@ -433,20 +417,11 @@ export function buildMulti(X) {
     else if (N.ownPeer) send({ t: "to", id: N.ownPeer, m: { t: "cmd", k: "press", id: c.id } });
     X.toast("Comando inviato alla giostra dell’altro", 1.2);
   };
-  // console dell'altro: tocchi dello schermo e mp3 messi da me vanno a lui
+  // console dell'altro: i tocchi dello schermo vanno a lui (i miei file audio no, mai)
   N.djTo = (q) => {
     if (!N.on) return;
     if (N.guest) send({ t: "in", k: "dj", q });
     else if (N.ownPeer) send({ t: "to", id: N.ownPeer, m: { t: "cmd", k: "dj", q } });
-  };
-  N.mp3To = async (f) => {
-    if (!N.on) return;
-    const b = new Uint8Array(await f.arrayBuffer());
-    let s = "";
-    for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768));
-    const m = { k: "mp3add", n: f.name.replace(/\.[^.]+$/, ""), type: f.type || "audio/mpeg", d: btoa(s) };
-    if (N.guest) send({ t: "in", ...m });
-    else if (N.ownPeer) send({ t: "to", id: N.ownPeer, m: { t: "cmd", ...m } });
   };
   // voce in diretta: pezzi da ~170 ms, 16 bit a 16 kHz
   let vbuf = [],
@@ -681,21 +656,9 @@ export function buildMulti(X) {
   let tS = 0,
     tP = 0,
     tF = 0;
-  const sent = new Set();
-  async function sendMp3() {
-    const u = X.audio.curUser && X.audio.curUser();
-    if (!u || !u.f || sent.has(u.id)) return;
-    sent.add(u.id);
-    const b = new Uint8Array(await u.f.arrayBuffer());
-    let s = "";
-    for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768));
-    const mm = { id: u.id, n: u.n, type: u.f.type || "audio/mpeg", d: btoa(s) };
-    if (N.guest) send({ t: "in", k: "mp3", ...mm });
-    else send({ t: "mp3", ...mm });
-  }
-  N.resendMp3 = () => {
-    sent.clear();
-  };
+  // i file audio NON passano mai in rete (sono tracce commerciali, restano sul dispositivo di chi li ha scelti:
+  // vedi mybrani.js). All'altro arriva solo il titolo e il punto del brano (stato "mu"): se ha la stessa canzone
+  // nella sua cartella musica/, la sente; altrimenti no.
   function sendFull() {
     const J = X.J();
     if (J && J.on && J.netFull) send({ t: "full", s: J.netFull() });
@@ -746,13 +709,11 @@ export function buildMulti(X) {
         });
       }
     }
-    if (N.guest && N.own && X.audio.curUser && X.audio.curUser()) sendMp3();
     if (N.guest && N.own && (N.tO = (N.tO || 0) - dt) < 0) {
       N.tO = 0.1;
       const d = X.ownState();
       if (d) send({ t: "in", k: "own", ride: X.RC.id, d });
     }
-    if (N.host && X.audio.curUser && X.audio.curUser()) sendMp3();
     if (N.host && (tS -= dt) < 0) {
       tS = 0.1;
       const J = X.J(),

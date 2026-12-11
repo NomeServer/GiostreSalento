@@ -371,8 +371,20 @@ export function buildAudio() {
       elSrc = ctx.createMediaElementSource(el);
       elSrc.connect(musBus);
       el.onended = () => (A.shuffle ? A.randomLib(true) : A.next());
+      el.onplaying = () => A.onPlaying && A.onPlaying();
     }
     el.src = A.user[A.cur - TRACKS.length].url;
+  }
+  // iOS (e i browser in genere) fanno partire un file solo dentro un tocco vero: se rifiuta, lo si dice (bottone play visibile)
+  function elPlay() {
+    const p = el.play();
+    if (p && p.catch)
+      p.catch((e) => {
+        if (e && e.name === "NotAllowedError") {
+          A.playing = false;
+          A.onBlocked && A.onBlocked();
+        }
+      });
   }
   A.select = (i, go = true) => {
     A.init();
@@ -383,7 +395,7 @@ export function buildAudio() {
     if (isUser()) {
       setUser();
       if (go) A.playing = true;
-      if (A.playing) el.play();
+      if (A.playing) elPlay();
     } else {
       A.track = A.cur;
       step = A.playing ? 16 * 8 : 0;
@@ -397,7 +409,7 @@ export function buildAudio() {
     A.playing = !A.playing;
     if (isUser()) {
       if (!el || !el.src) setUser();
-      A.playing ? el.play() : el.pause();
+      A.playing ? elPlay() : el.pause();
     } else next = ctx.currentTime + 0.08;
   };
   A.next = () => A.select(A.cur + 1, A.playing);
@@ -411,14 +423,35 @@ export function buildAudio() {
       next = ctx ? ctx.currentTime + 0.05 : 0;
     }
   };
-  A.addFiles = (files) => {
-    A.init();
-    const first = A.count();
-    for (const f of files)
-      A.user.push({ n: f.name.replace(/\.[^.]+$/, ""), url: URL.createObjectURL(f), f, id: f.name + ":" + f.size });
-    A.select(first);
+  // i miei brani (mybrani.js): restano su questo dispositivo, mai mandati a nessuno
+  A.addMine = (id, n, url) => {
+    const i = A.user.findIndex((u) => u.id === "my:" + id);
+    if (i >= 0) {
+      URL.revokeObjectURL(A.user[i].url);
+      Object.assign(A.user[i], { n, url });
+      return TRACKS.length + i;
+    }
+    A.user.push({ n, url, id: "my:" + id, mine: 1 });
+    return A.count() - 1;
   };
-  // gioco in due: brani dell'host arrivati all'ospite, posizione nel brano
+  A.mineN = () => A.user.filter((u) => u.mine).length;
+  A.elState = () => (el ? { paused: el.paused, t: el.currentTime, err: el.error && el.error.code } : null); // per le prove
+  A.removeMine = (id) => {
+    const i = A.user.findIndex((u) => u.id === "my:" + id);
+    if (i < 0) return;
+    const k = TRACKS.length + i;
+    if (A.cur === k) {
+      if (el) {
+        el.pause();
+        el.removeAttribute("src");
+      }
+      A.playing = false;
+      A.cur = A.track = 0;
+    } else if (A.cur > k) A.cur--;
+    URL.revokeObjectURL(A.user[i].url);
+    A.user.splice(i, 1);
+  };
+  // brani per indirizzo: le canzoni di musica/ (id "lib:"), uguali per chi ha la stessa cartella
   A.addRemote = (id, n, url) => {
     const i = A.user.findIndex((u) => u.id === id);
     if (i >= 0) return TRACKS.length + i;
