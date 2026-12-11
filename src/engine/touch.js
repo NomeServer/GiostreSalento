@@ -60,7 +60,7 @@ body.touch #menu button{min-height:44px}
 }`;
 
 export function buildTouch(G) {
-  // G: { keys, mode(), J(), asm, menuOpen(), till, mic(), mouseOff() }
+  // G: { keys, mode(), J(), asm, menuOpen(), till, mic(), mouseOff(), cfg, save }
   const $ = (s, r = document) => r.querySelector(s);
   const st = document.createElement("style");
   st.textContent = CSS;
@@ -86,10 +86,24 @@ export function buildTouch(G) {
   bAltro.onclick = () => altro.classList.toggle("show");
 
 
-  // ---------- quando: al primo tocco, o subito se lo schermo e' touch ----------
-  const on = () => document.body.classList.add("touch");
-  if (matchMedia("(pointer: coarse)").matches) on();
-  addEventListener("pointerdown", (e) => e.pointerType === "touch" && on(), true);
+  // ---------- quando: da impostazione (menu "Comandi touch"), MAI dall'user agent ----------
+  // Auto (predefinito) = schermo touch, o al primo tocco vero; Si'/No = forzati a mano (portatili touch, iPad in "sito desktop")
+  let seen = matchMedia("(pointer: coarse)").matches;
+  const pref = () => G.cfg.touch || "auto";
+  const apply = () => {
+    document.body.classList.toggle("touch", pref() === "si" || (pref() === "auto" && seen));
+    document.querySelectorAll("[data-tc]").forEach((b) => b.classList.toggle("on", b.dataset.tc === pref()));
+  };
+  apply();
+  addEventListener("pointerdown", (e) => e.pointerType === "touch" && !seen && ((seen = true), apply()), true);
+  document.querySelectorAll("[data-tc]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        G.cfg.touch = b.dataset.tc;
+        G.save();
+        apply();
+      }),
+  );
 
   // ---------- tasti ----------
   const key = (code, down) => dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", { code, key: code, bubbles: true }));

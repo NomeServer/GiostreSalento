@@ -6,6 +6,14 @@ const REC = `uniform sampler2D tD;uniform mat4 uIP;uniform vec2 uNF;
 float rawD(vec2 u){return texture2D(tD,u).x;}
 vec3 vpos(vec2 u){float d=rawD(u);vec4 p=uIP*vec4(vec3(u,d)*2.-1.,1.);return p.xyz/p.w;}`;
 
+// curva di tono dell'immagine finale (una sola: la usano il passaggio finale e il mini quadro del touch)
+const TONE = `   vec3 aces(vec3 v){const mat3 a=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);v=a*v;v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081);return clamp(b*v,0.,1.);}
+   vec3 agx(vec3 v){const mat3 m=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104);const mat3 mi=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116);v=m*max(v,vec3(0.));v=clamp((log2(max(v,1e-10))+12.47393)/(4.026069+12.47393),0.,1.);vec3 x2=v*v,x4=x2*x2;v=15.5*x4*x2-40.14*x4*v+31.96*x4-6.868*x2*v+.4298*x2+.1191*v-.00232;
+    float l=dot(v,vec3(.2126,.7152,.0722));v=pow(max(v,vec3(0.)),vec3(1.22));v=l+1.38*(v-l);v=mi*v;return pow(clamp(v,0.,1.),vec3(2.2));}
+   bool bad(float x){return (floatBitsToUint(x)&0x7f800000u)==0x7f800000u;}
+   vec3 ok3(vec3 v){return vec3(bad(v.x)?0.:v.x,bad(v.y)?0.:v.y,bad(v.z)?0.:v.z);}
+   vec3 grade(vec3 c,float sat,out float g){vec3 t=mix(aces(c*.66),agx(c*.95),.38);t=pow(t,vec3(1./2.2));g=dot(t,vec3(.3,.59,.11));t=mix(vec3(g),t,sat);return mix(t,t*t*(3.-2.*t),.28);}`;
+
 export function buildPost(renderer, scene, camera) {
   const P = { ao: true, bloom: true, scatter: true, samples: 4, exposure: 1, bloomK: 0.085, haze: 0.35, grain: 1 };
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -89,16 +97,12 @@ export function buildPost(renderer, scene, camera) {
   upM.transparent = true;
   const fin = mat(
     `varying vec2 vU;uniform sampler2D tC,tA,tB,tS;uniform float uE,uB,uAO,uSc,uTm,uGr,uSat;uniform vec2 uR;
-   vec3 aces(vec3 v){const mat3 a=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);v=a*v;v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081);return clamp(b*v,0.,1.);}
-   vec3 agx(vec3 v){const mat3 m=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104);const mat3 mi=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116);v=m*max(v,vec3(0.));v=clamp((log2(max(v,1e-10))+12.47393)/(4.026069+12.47393),0.,1.);vec3 x2=v*v,x4=x2*x2;v=15.5*x4*x2-40.14*x4*v+31.96*x4-6.868*x2*v+.4298*x2+.1191*v-.00232;
-    float l=dot(v,vec3(.2126,.7152,.0722));v=pow(max(v,vec3(0.)),vec3(1.22));v=l+1.38*(v-l);v=mi*v;return pow(clamp(v,0.,1.),vec3(2.2));}
    float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+uTm)*43758.5453);}
-   bool bad(float x){return (floatBitsToUint(x)&0x7f800000u)==0x7f800000u;}
-   vec3 ok3(vec3 v){return vec3(bad(v.x)?0.:v.x,bad(v.y)?0.:v.y,bad(v.z)?0.:v.z);}
+   ${TONE}
    void main(){vec2 d=vU-.5;float r2=dot(d,d);vec2 ca=d*r2*.006;vec3 c;c.r=texture2D(tC,vU+ca).r;c.g=texture2D(tC,vU).g;c.b=texture2D(tC,vU-ca).b;c=ok3(c);
     float lum=dot(c,vec3(.3,.6,.1));float ao=mix(1.,texture2D(tA,vU).x,uAO);c*=mix(ao,1.,smoothstep(.6,2.5,lum));
     c+=ok3(texture2D(tS,vU).rgb)*uSc;c=mix(c,ok3(texture2D(tB,vU).rgb),uB);c*=uE;c*=1.-r2*.62;
-    vec3 t=mix(aces(c*.66),agx(c*.95),.38);t=pow(t,vec3(1./2.2));float g=dot(t,vec3(.3,.59,.11));t=mix(vec3(g),t,uSat);t=mix(t,t*t*(3.-2.*t),.28);t+=(h(gl_FragCoord.xy)-.5)*.022*uGr*(1.-g*.7);gl_FragColor=vec4(t,1.);}`,
+    float g;vec3 t=grade(c,uSat,g);t+=(h(gl_FragCoord.xy)-.5)*.022*uGr*(1.-g*.7);gl_FragColor=vec4(t,1.);}`,
     {
       tC: U(null),
       tA: U(null),
@@ -206,6 +210,30 @@ export function buildPost(renderer, scene, camera) {
     u.uTm.value = time % 10;
     u.uGr.value = P.grain;
     draw(fin, null);
+  };
+  // un'immagine della scena (lineare, come main) disegnata sullo schermo in un riquadro, con la stessa curva di tono
+  // (x, y, w, h in pixel del canvas, y dal basso come in WebGL)
+  const panM = mat(`varying vec2 vU;uniform sampler2D tC;uniform float uE,uSat;${TONE}
+   void main(){float g;gl_FragColor=vec4(grade(ok3(texture2D(tC,vU).rgb)*uE,uSat,g),1.);}`, { tC: U(null), uE: U(1), uSat: fin.uniforms.uSat });
+  const vp0 = new THREE.Vector4(),
+    sc0 = new THREE.Vector4();
+  P.blit = (tex, x, y, w, h) => {
+    panM.uniforms.tC.value = tex;
+    panM.uniforms.uE.value = P.exposure;
+    renderer.getViewport(vp0);
+    renderer.getScissor(sc0);
+    const st = renderer.getScissorTest();
+    try {
+      renderer.setRenderTarget(null);
+      renderer.setViewport(x, y, w, h);
+      renderer.setScissor(x, y, w, h);
+      renderer.setScissorTest(true);
+      draw(panM, null);
+    } finally {
+      renderer.setViewport(vp0);
+      renderer.setScissor(sc0);
+      renderer.setScissorTest(st);
+    }
   };
   return P;
 }

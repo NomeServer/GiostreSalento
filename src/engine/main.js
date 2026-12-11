@@ -44,6 +44,7 @@ import { SITE, has } from "./site.js";
 import { RIDES } from "./rides.js";
 import { caricaViaggio, controllaViaggio, rifaiControllo } from "./viaggio_load.js";
 import { buildTouch } from "./touch.js";
+import { buildMini } from "./minipanel.js";
 
 const $ = (s) => document.querySelector(s),
   Q = new URLSearchParams(location.search);
@@ -71,7 +72,7 @@ window.addEventListener("error", (e) => {
   if ($("#ltxt")) $("#ltxt").textContent = "Errore: " + e.message;
 });
 
-// registro degli ultimi errori (si legge con __cds.log() o nella console): utile quando qualcosa si rompe da te
+// registro degli ultimi errori (si legge nella console, o con __cds.log() aprendo il gioco con ?dev): utile quando qualcosa si rompe da te
 // viaggio sospeso ("in arrivo"): false per riaccenderlo
 // istanze del gioco che il pacchetto del viaggio deve usare (controllo all'avvio del pacchetto)
 window.GS = window.GS || {};
@@ -2375,7 +2376,8 @@ async function boot() {
       c.getWorldQuaternion(q1);
       q1.multiply(new THREE.Quaternion().setFromEuler(tmpE.set(CAM.pitch - 0.08, Math.PI + CAM.yaw, 0)));
     } else {
-      CAM.orbit += dt * (CAM.dragging ? 0 : 0.05);
+      // la vetrina della schermata iniziale gira piano da sola; il drone del giocatore sta fermo e gira solo trascinando (pointermove)
+      if (demo && !CAM.dragging) CAM.orbit += dt * 0.05;
       const h = 6 + CAM.pitch * -9,
         d = CAM.dist;
       tp.set(Math.sin(CAM.orbit) * d, Math.max(1, h + RD.cam.droneUp), Math.cos(CAM.orbit) * d);
@@ -2408,6 +2410,7 @@ async function boot() {
     tipT = 0;
   ray.far = 2.3;
   const all = [...booth.controls, ...S.controls];
+  let MINI = null; // mini quadro del touch (minipanel.js)
   const locked = () => !!document.pointerLockElement,
     ui = () => menuOpen || till.isOpen() || !!(J && J.on && J.isOpen());
   // file mp3 scelti dal giocatore (console delle altre giostre)
@@ -2682,7 +2685,10 @@ async function boot() {
     ly = e.clientY;
     const r = cv.getBoundingClientRect();
     if (!locked()) mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -(((e.clientY - r.top) / r.height) * 2 - 1));
-    const p = J && J.on && (J.drv || SITE.on) ? null : pick();
+    // mini quadro aperto e tocco dentro: il comando lo trova lui (telecamera del quadro), poi tutto come al quadro vero
+    const mp = MINI ? MINI.down(e) : null;
+    if (mp === "none" || mp === "hold") return; // "hold": conferma al rilascio, lo aziona il mini quadro (fire)
+    const p = mp || (J && J.on && (J.drv || SITE.on) ? null : pick());
     if (cv.setPointerCapture && e.isTrusted && !locked()) cv.setPointerCapture(e.pointerId);
     if (p && e.button === 0) {
       // touch: niente hover, la descrizione compare al tocco (vicino al dito)
@@ -3334,6 +3340,34 @@ async function boot() {
     micSet: (v) => toggle("mic", v),
     voice,
     mouseOff: () => mouse.set(9, 9),
+    cfg,
+    save,
+  });
+  // mini quadro comandi (touch): dal drone o a bordo; il tocco va a press(), lo stesso del quadro vero
+  MINI = buildMini({
+    renderer,
+    scene,
+    post,
+    ride: RC.id,
+    fire: (p) => press(p),
+    booth: () => booth,
+    spot: () => spot("quadro"),
+    controls: all,
+    quality: () => cfg.quality,
+    avail: () =>
+      document.body.classList.contains("touch") &&
+      (CAM.mode === "drone" || CAM.mode === "bordo") &&
+      !G.ride &&
+      !ui() &&
+      !asm.on &&
+      !asm.packed &&
+      !!booth.panel &&
+      chainVis(booth.panel),
+    // lo stesso perche' del quadro: spia di marcia (Free Style, Kamikaze, Frysbee) o blocco dei potenziometri (Crazy Dance)
+    blocked: () => {
+      const w = FS ? fsWhy() : st.hold ? holdWhy() : "";
+      return { why: w, ids: FS ? ["start", "acc"] : ["potP", "potS"], types: FS ? ["joy"] : [] };
+    },
   });
   $("#ipmenu").onclick = () => menu(!menuOpen);
   $("#ipop").onclick = () => {
@@ -3880,7 +3914,10 @@ async function boot() {
     const ld = LOADING || (J && J.loading);
     if (ld && !ldT0) ldT0 = performance.now();
     if (!ld) ldT0 = 0;
-    if (!ld || performance.now() - ldT0 > 15000) post.render(time);
+    if (!ld || performance.now() - ldT0 > 15000) {
+      post.render(time);
+      if (MINI) MINI.frame(dt);
+    }
   }
   let ldT0 = 0,
     errN = 0;
@@ -4005,9 +4042,14 @@ REC ${f((now - DBG.rec.t0) / 1000, 0)}/60 s`;
   setTimeout(() => $("#load").remove(), 600);
   menu(true);
   marks();
-  window.__cds = {
+  // agganci per le prove (tools/touch, misure): esistono solo col parametro di sviluppo ?dev, mai sul sito normale
+  if (Q.has("dev"))
+    window.__cds = {
     keys, // tasti premuti (anche quelli dei comandi touch): per le prove
     goAuto: () => goAuto(),
+    get mini() {
+      return MINI && MINI.test;
+    },
     perf: {
       stats: () => dbgStats(),
       start: (sec, tag) => {

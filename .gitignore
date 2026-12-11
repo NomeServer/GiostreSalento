@@ -10,5 +10,5 @@ musica/*
 dati/
 viaggio.js
 viaggio.config.locale.js
-# script locali (es. importa-musica.mjs): non si pubblicano
-tools/
+# script locale (importa la musica dalle cartelle del PC): non si pubblica. tools/touch/ invece e' tracciato (prove del touch)
+tools/importa-musica.mjs
