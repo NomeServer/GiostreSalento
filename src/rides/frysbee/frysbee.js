@@ -460,36 +460,17 @@ export function buildFrysbee(scene) {
   let npt = 0;
   F.ledM = MF.ledM;
   F.lit = (t, fun, flood, on, prog, sw, beat) => {
-    for (const im of MF.bulbList) {
-      const B = im.userData.base,
-        c = im.instanceColor;
-      if (!B || !c) continue;
-      if (!im.userData.pt) {
-        const sg = npt++;
-        im.userData.pt = B.map((_, i) => funledPoint(sg * 1000 + i, i / Math.max(1, B.length - 1), (i % 8) / 8, sg));
+    /* lampadine dei bracci e del braccio che pendola: NON sono RGB, hanno i loro colori fissi (frecce arancio, gialle,
+       bianche, blu); il programma Fun-Led non le tocca. Si spengono con l'impianto: levetta FUN-LED (on la comprende). */
+      for (const im of MF.bulbList) {
+        const B = im.userData.base,
+          c = im.instanceColor;
+        if (!B || !c) continue;
+        for (let i = 0; i < B.length; i++)
+          if (on) c.setXYZ(i, B[i].r * 1.6, B[i].g * 1.6, B[i].b * 1.6);
+          else c.setXYZ(i, 0.3, 0.3, 0.28);
+        c.needsUpdate = true;
       }
-      const PT = im.userData.pt;
-      for (let i = 0; i < B.length; i++) {
-        let r = 0.3,
-          g = 0.3,
-          b = 0.28;
-        if (on) {
-          if (!fun) {
-            r = B[i].r * 1.6;
-            g = B[i].g * 1.6;
-            b = B[i].b * 1.6;
-          } else {
-            const col = funledColor(fo, prog, PT[i], t, sw),
-              m = 1.9 + (beat || 0) * 0.8;
-            r = col.r * m;
-            g = col.g * m;
-            b = col.b * m;
-          }
-        }
-        c.setXYZ(i, r, g, b);
-      }
-      c.needsUpdate = true;
-    }
     F.poles.forEach((p, i) => {
       if (!fun) p.c.setRGB(0, 0, 0);
       else if (sw) p.c.copy(sw);
