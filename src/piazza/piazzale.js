@@ -58,6 +58,20 @@ const celle = (id, k) => {
   for (const [z, x0, x1] of (MISURE[id] && MISURE[id][k]) || []) for (let x = x0; x <= x1; x++) out.push([x + 0.5, z + 0.5]);
   return (cache[key] = out);
 };
+/* ---- dove cammina la GENTE di una giostra degli altri (complife.js): il rettangolo dei passanti (pub), la fila,
+   l'entrata e l'uscita, dai punti della giostra (def.life(), li registra piazza_kits.js), piu' le celle misurate con
+   la sua gente vera (follaComp) dove ci sono. Coordinate della giostra, celle da 1 m (centri). */
+const GENTE = {};
+export function registraGente(id, N) {
+  const set = new Set(),
+    add = (x, z) => set.add(Math.floor(x) + "," + Math.floor(z));
+  if (N.pub) for (let z = Math.floor(N.pub[2]); z < N.pub[3]; z++) for (let x = Math.floor(N.pub[0]); x < N.pub[1]; x++) add(x + 0.5, z + 0.5);
+  for (const k of ["queue", "entry", "exit", "inPath", "outPath"])
+    for (const q of N[k] || []) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) add(q[0] + dx, q[1] + dz);
+  for (const [x, z] of celle(id, "follaComp")) add(x, z);
+  GENTE[id] = [...set].map((t) => t.split(",").map((v) => +v + 0.5));
+}
+const gente = (id) => GENTE[id] || celle(id, "follaComp");
 export const haMisure = (id) => !!(MISURE[id] && MISURE[id].cantiere && MISURE[id].folla && MISURE[id].follaComp);
 
 /* ---- mondo: griglia da 1 m con le aree vietate della MIA giostra e la corsia ---- */
@@ -103,9 +117,39 @@ function* rett(o, cx, cz, hw, hd, m) {
   for (let lz = cz - hd - m + 0.5; lz <= cz + hd + m; lz += 1) for (let lx = cx - hw - m + 0.5; lx <= cx + hw + m; lx += 1) yield aMondo(o, lx, lz);
 }
 /* Il "c'e' posto?" del piazzale per la riunione. Ritorna l'oggetto spazio { ok(o, largo), perche(o) }. */
+// (x, z) del mondo dentro il rettangolo della giostra q, con margine m
+const sotto = (q, x, z, m) => {
+  const c = Math.cos(q.th),
+    s = Math.sin(q.th),
+    dx = x - q.x,
+    dz = z - q.z;
+  return Math.abs(dx * c + dz * s) < q.hw + m && Math.abs(-dx * s + dz * c) < q.hd + m;
+};
+// la gente di o passa sotto q? (o e q sono due giostre della riunione; la gente della MIA e' gia' nella griglia: B_FOLLA)
+const genteSotto = (o, q) => {
+  if (o.me || !o.k) return false;
+  for (const [lx, lz] of gente(o.k)) {
+    const [x, z] = aMondo(o, lx, lz);
+    if (sotto(q, x, z, 0.5)) return true;
+  }
+  return false;
+};
 export function spazio(myId, lotto = LOTTO, me = { x: 0, z: 0 }, corsia = CORSIA) {
   const W = mondo(myId, lotto, me, corsia),
     m = DISTANZE.perParte;
+  /* le altre giostre gia' messe (sp.lista; con sp.tutti = false solo quelle prima di o, come fa la proposta ad
+     anelli che le mette una alla volta): la gente di o non passa sotto di loro, e la loro non passa sotto o */
+  const altre = (o) => {
+    const L = sp.lista;
+    if (!L) return "";
+    const i = L.indexOf(o);
+    for (let j = 0; j < L.length; j++) {
+      const q = L[j];
+      if (q === o || (!sp.tutti && i >= 0 && j > i)) continue;
+      if (genteSotto(o, q) || genteSotto(q, o)) return "gente";
+    }
+    return "";
+  };
   // la mia giostra (spostata nella riunione): il suo cantiere, la sua folla, il suo ingombro e il raccordo della corsia
   // dentro i muri
   const mio = (o) => {
@@ -116,7 +160,7 @@ export function spazio(myId, lotto = LOTTO, me = { x: 0, z: 0 }, corsia = CORSIA
     return "";
   };
   const motivo = (o, largo) => {
-    if (o.me) return mio(o);
+    if (o.me) return mio(o) || altre(o);
     const mm = m + (largo ? 0.5 : 0);
     // 1) bordi + 2) cantiere + 4) folla + 5) corsia sotto l'ingombro del compagno (con la sua distanza per parte)
     for (const [x, z] of rett(o, 0, 0, o.hw, o.hd, mm)) {
@@ -136,16 +180,20 @@ export function spazio(myId, lotto = LOTTO, me = { x: 0, z: 0 }, corsia = CORSIA
         const c = W.at(x, z);
         if (c >= 0 && W.g[c] & B_CORSIA) return "folla sulla corsia";
       }
-    return "";
+    return altre(o);
   };
-  return { ok: (o, largo) => !motivo(o, largo), perche: (o) => motivo(o, false), W };
+  const sp = { ok: (o, largo) => !motivo(o, largo), perche: (o) => motivo(o, false), W, lista: null, tutti: true };
+  return sp;
 }
 /* La disposizione: io all'origine, i compagni (ids, gia' tagliati al tetto) attorno. FP = { id: {hw, hd} }.
    Ritorna { items, fuori: [nomi dei compagni che non ci stanno] }. */
 export function disponi(myId, ids, FP, lotto = LOTTO, a0 = A0, me = { x: 0, z: 0 }, corsia = CORSIA) {
   const items = [{ x: me.x, z: me.z, th: 0, me: true, k: myId, ...FP[myId] }, ...ids.map((id) => ({ x: 0, z: 0, th: 0, k: id, ...FP[id] }))];
   const sp = spazio(myId, lotto, me, corsia);
+  sp.lista = items;
+  sp.tutti = false;
   layout(items, { a0 }, sp);
+  sp.tutti = true;
   const fuori = [];
   for (let i = 1; i < items.length; i++) if (fits(items[i], items.slice(0, i), sp) || !sp.ok(items[i], false)) fuori.push(items[i].k);
   return { items, fuori };

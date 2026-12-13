@@ -446,6 +446,9 @@ export function buildCompanionKit(id, scene, env) {
         });
     });
   };
+  /* Frysbee e Kamikaze come giostre degli ALTRI (piazza, da solo e in due): luci spente e mai aggiornate (decisione
+     2026-12-13, per alleggerire). Restano normali quando sono la giostra del giocatore (non passano da qui). */
+  const SENZA_LUCI = C.kind === "frysbee" || C.kind === "kamikaze";
   C.update = (dt, time, night, open) => {
     melt();
     if (
@@ -568,6 +571,14 @@ export function buildCompanionKit(id, scene, env) {
         }
       } else if (!st.auto) st.power = false;
       C.running = !!(st.auto || Math.abs(st.w) > 0.05);
+      if (SENZA_LUCI) {
+        if (!C.luciSpente) {
+          C.luciSpente = true;
+          C.allOff(dt, time);
+        }
+        iso(() => F.update(dt, time));
+        return;
+      }
       iso(() => {
         F.update(dt, time);
         // luci vere della giostra (stesso motore Fun-Led della giostra giocabile: programmi che cambiano, cassa, insegne)

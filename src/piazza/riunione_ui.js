@@ -25,6 +25,8 @@ export function apriRiunione({ myId, myName, items, nomi, chi, lotto, FP }) {
       const k = mia().x + "," + mia().z;
       if (k !== spAt) {
         sp = spazio(myId, lotto, mia(), corsia());
+        sp.lista = M.items;
+        sp.tutti = true;
         spAt = k;
       }
       return sp;
@@ -71,7 +73,7 @@ export function apriRiunione({ myId, myName, items, nomi, chi, lotto, FP }) {
         .map((o, j) => `<button data-i="${j}" class="${j === M.i ? "on" : ""}">${o.bad ? "⚠ " : "✔ "}${nome(o)}</button>`)
         .join("");
       box.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => ((M.i = +b.dataset.i), panel(), draw())));
-      $("#rbad").textContent = ok ? "" : `Le giostre rosse non ci stanno: altre giostre, spazio davanti al ${myName}, corsia dei camion o muri`;
+      $("#rbad").textContent = ok ? "" : `Le giostre rosse non ci stanno: altre giostre, la gente di un’altra giostra che ci passerebbe sotto, spazio davanti al ${myName}, corsia dei camion o muri`;
       $("#rl").disabled = $("#rr").disabled = !!M.items[M.i].me;
       $("#rx").disabled = !ok;
     };

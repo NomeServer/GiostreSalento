@@ -7,9 +7,9 @@
    e nel viaggio i compagni sono quelli del viaggio. Nascosti = staccati dalla scena, mai visible = false. */
 import * as THREE from "three";
 import { COMP, setComp } from "./company.js";
-import { disponi, okGuida, LOTTO, CORSIA } from "./piazzale.js";
+import { disponi, okGuida, LOTTO, CORSIA, registraGente } from "./piazzale.js";
 import { buildCompanionKit } from "./companion_kit.js";
-import { loadRides } from "../engine/ridedef.js";
+import { loadRides, rideDef } from "../engine/ridedef.js";
 import { RIDES } from "../engine/rides.js";
 import { buildLife } from "../engine/complife.js";
 
@@ -22,6 +22,12 @@ export async function buildPiazza({ myId, scene, env, camera, log = () => {} }) 
   const ids = COMP.map((c) => c.id.slice(2));
   const FP = Object.fromEntries(RIDES.filter((r) => r.FP).map((r) => [r.id, { hw: r.FP.hw, hd: r.FP.hd }]));
   PZ.FP = FP;
+  // dove cammina la gente di ogni giostra degli altri (per il "c'e' posto?": non deve passare sotto le altre giostre)
+  await loadRides(ids);
+  for (const id of ids) {
+    const def = rideDef(id);
+    if (def && def.life) registraGente(id, def.life());
+  }
   const d = disponi(myId, ids, FP);
   PZ.items = d.items;
   PZ.fuori = d.fuori;
