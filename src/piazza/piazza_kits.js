@@ -1,4 +1,4 @@
-/* ===== I COMPAGNI NEL PIAZZALE DEL GIOCO =====
+/* ===== I COMPAGNI NELLA PIAZZA DEL GIOCO =====
    La piantina (piazzale.js disponi) assegna le piazzole a tutte e quattro: la mia sta all'origine, i compagni
    (company.js setComp, tetto MAX_COMP) compaiono GIA' MONTATI nella loro piazzola, senza animazione degli operai, e
    girano da soli con luci, gente (complife.js) e musica. Solo la mia giostra si monta davvero.
@@ -14,13 +14,14 @@ import { RIDES } from "../engine/rides.js";
 import { buildLife } from "../engine/complife.js";
 
 export async function buildPiazza({ myId, scene, env, camera, log = () => {} }) {
-  const PZ = { kits: {}, items: [], fuori: [], on: false, life: null, root: new THREE.Group() };
+  const PZ = { kits: {}, items: [], fuori: [], on: false, life: null, root: new THREE.Group(), gruppi: {}, FP: null, fase: "chiusa", apre: [] };
   PZ.root.name = "compagni";
   setComp(myId);
   // i quadratini delle giostre sono le impronte FP di rides.js, come nella piantina del viaggio; cantiere e folla
   // misurati si aggiungono dove ci sono (piazzale_dati.js), se mancano vale solo il quadratino
   const ids = COMP.map((c) => c.id.slice(2));
   const FP = Object.fromEntries(RIDES.filter((r) => r.FP).map((r) => [r.id, { hw: r.FP.hw, hd: r.FP.hd }]));
+  PZ.FP = FP;
   const d = disponi(myId, ids, FP);
   PZ.items = d.items;
   PZ.fuori = d.fuori;
@@ -37,7 +38,7 @@ export async function buildPiazza({ myId, scene, env, camera, log = () => {} }) 
     k.id = c.id;
     k.camera = camera;
     k.libOK = () => false;
-    const g = new THREE.Group();
+    const g = (PZ.gruppi[o.k] = new THREE.Group());
     g.name = "piazzola " + o.k;
     g.position.set(o.x, 0, o.z);
     g.rotation.y = -o.th; // convenzione della riunione: davanti = (-sin th, cos th)
@@ -48,6 +49,8 @@ export async function buildPiazza({ myId, scene, env, camera, log = () => {} }) 
     k.update(0.016, 0, false, true);
     k.setProg(1);
     k.update(0.016, 0, false, true);
+    k.kind0 = o.k;
+    k.aperta = false; // si apre la sera, una alla volta (PZ.apri)
     PZ.kits[k.id] = k;
   }
   // tutto quello che i kit hanno messo direttamente nella scena (luci, effetti...) passa sotto la radice dei compagni:
@@ -62,12 +65,62 @@ export async function buildPiazza({ myId, scene, env, camera, log = () => {} }) 
     if (v) scene.add(PZ.root);
     else scene.remove(PZ.root);
   };
-  PZ.update = (dt, time, night, mePos) => {
+  /* La giornata della piazza (main.js):
+     - di mattina la RIUNIONE (riunione_ui.js) decide i posti: PZ.metti(items) sposta le piazzole;
+     - PZ.monta(): i compagni tornano chiusi sul rimorchio e montano coi loro operai insieme a me (PZ.update con il mio
+       avanzamento: finiscono un poco prima di me);
+     - finito il mio montaggio si fa sera e PZ.apri() apre le giostre UNA ALLA VOLTA (una ogni "passo" secondi), cosi'
+       luci, gente e musica non arrivano tutte nello stesso fotogramma (scatti). */
+  PZ.metti = (items) => {
+    PZ.items = items;
+    for (const o of items.slice(1)) {
+      const g = PZ.gruppi[o.k];
+      if (!g) continue;
+      g.position.set(o.x, 0, o.z);
+      g.rotation.y = -o.th;
+      g.updateMatrixWorld(true);
+    }
+    PZ.okGuida = okGuida(items);
+  };
+  PZ.monta = () => {
+    PZ.fase = "monta";
+    PZ.apre = [];
+    for (const k of Object.values(PZ.kits)) {
+      k.aperta = false;
+      k.setProg(0);
+      k.pr = 0;
+    }
+  };
+  PZ.montate = () => {
+    // si torna indietro dalla riunione (annullata) o si salta il montaggio: tutte montate, chiuse
+    PZ.fase = "chiusa";
+    for (const k of Object.values(PZ.kits)) k.setProg(1);
+  };
+  PZ.apri = (passo = 20) => {
+    PZ.fase = "sera";
+    for (const k of Object.values(PZ.kits)) k.setProg(1);
+    const chiuse = Object.values(PZ.kits).filter((k) => !k.aperta);
+    PZ.apre = chiuse.map((k, i) => ({ k, t: 4 + i * passo }));
+  };
+  PZ.chiudi = () => {
+    PZ.fase = "chiusa";
+    PZ.apre = [];
+    for (const k of Object.values(PZ.kits)) k.aperta = false;
+  };
+  PZ.update = (dt, time, night, mePos, mioProg = null) => {
     if (!PZ.on) return;
     const ks = Object.values(PZ.kits);
-    for (const k of ks) k.update(dt, time, night, true);
+    if (PZ.fase === "monta" && mioProg !== null) {
+      const p = Math.min(1, mioProg * 1.12);
+      for (const k of ks) if (p > k.pr + 0.004 || p >= 1) k.setProg((k.pr = p));
+    }
+    for (const q of PZ.apre) if (!q.k.aperta && (q.t -= dt) <= 0) q.k.aperta = true;
+    PZ.apre = PZ.apre.filter((q) => !q.k.aperta);
+    for (const k of ks) k.update(dt, time, night, k.aperta);
     if (mePos) me.copy(mePos);
-    PZ.life.update(dt, time, ks, { open: true, night, flow: 1, me: mePos ? me : null });
+    const montate = ks.filter((k) => k.st === "mounted"),
+      lavoro = ks.filter((k) => k.st === "monta" || k.st === "smonta");
+    PZ.life.update(dt, time, montate, { open: true, night, flow: 1, me: mePos ? me : null, shut: (k) => !k.aperta }, lavoro);
   };
   return PZ;
 }

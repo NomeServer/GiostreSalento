@@ -12,6 +12,7 @@ import { buildSharer } from "./share.js";
 import { rideDef, loadRide, loadRides } from "./ridedef.js";
 import { kitFloorLocal } from "./complife.js";
 import { buildPiazza } from "../piazza/piazza_kits.js";
+import { COMP } from "../piazza/company.js";
 import { LOTTO, CORSIA } from "../piazza/piazzale.js";
 import { rideBack, carSpot, placeCar, buildParkedCar, carHit } from "./ridecar.js";
 import { prewarm } from "./prewarm.js";
@@ -3263,8 +3264,51 @@ async function boot() {
     setCam("cassa", true);
     asm.start(false, mode);
   };
-  $("#goasm").onclick = () => goAsm("monta");
-  $("#godis").onclick = () => goAsm("smonta");
+  /* la giornata della PIAZZA (solo modo piazza, partita da solo): di mattina la riunione dei giostrai sui posti
+     (riunione_ui.js, la piantina coi quadratini), poi tutti montano di mattina; finito il mio montaggio si fa sera e le
+     giostre aprono una alla volta (PZ.apri). Apri e smontaggio: si e' gia' di sera, le altre aprono una alla volta. */
+  const pzGiorno = () => PIAZZA && PZ && !(NET && NET.on) && !(J && J.on);
+  const ora = (m) => {
+    env.setMode(m);
+    window.__wantT = m;
+    marks();
+  };
+  const pzSera = () => {
+    if (!pzGiorno()) return;
+    if (env.mode === "giorno") ora("sera");
+    if (PZ.fase !== "sera") PZ.apri();
+  };
+  let inRiunione = false;
+  $("#goasm").onclick = async () => {
+    if (!pzGiorno()) return goAsm("monta");
+    if (inRiunione) return;
+    inRiunione = true;
+    menu(false);
+    if (asm.on) asm.abort();
+    ora("giorno");
+    PZ.chiudi();
+    const { apriRiunione } = await import("../piazza/riunione_ui.js");
+    const nomi = {},
+      chi = {};
+    for (const k of Object.values(PZ.kits)) {
+      const c = COMP.find((q) => q.id === k.id);
+      if (c) {
+        nomi[k.kind0] = c.name;
+        chi[k.kind0] = c.who;
+      }
+    }
+    const items = await apriRiunione({ myId: RC.id, myName: RC.name, items: PZ.items, nomi, chi, lotto: LOTTO, FP: PZ.FP });
+    inRiunione = false;
+    if (!items) return menu(true);
+    PZ.metti(items);
+    PZ.monta();
+    goAsm("monta");
+    toast("D’accordo tutti: è mattina, si monta. Le altre giostre montano insieme a te", 6);
+  };
+  $("#godis").onclick = () => {
+    goAsm("smonta");
+    pzSera();
+  };
   // i due modi: "Piazzale" (la mia giostra da sola) e "Piazza" (le giostre insieme). Dentro, montaggio, smontaggio e
   // apertura. Cambiare modo ricarica la pagina (il terreno e le altre giostre si preparano al caricamento).
   const vaiModo = (m) => {
@@ -3296,6 +3340,12 @@ async function boot() {
       return;
     }
     if (m === "smonta") return toast("Smontaggio finito: il " + RC.name + " è chiuso e agganciato al trattore", 9);
+    if (pzGiorno()) {
+      // montaggio finito: si fa sera, le altre giostre aprono una alla volta
+      ora("sera");
+      PZ.apri();
+      setTimeout(() => toast("Si è fatta sera: le altre giostre aprono una alla volta", 6), 9500);
+    }
     G.prova = { ok: false, A: 0, B: 0, P: 0, S: 0 };
     if (FS) {
       put(-1, 0, 13, 0, 0.1);
@@ -3477,6 +3527,7 @@ async function boot() {
     }
     menu(false);
     if (NET && NET.guest) return;
+    pzSera();
     toast("Tutto spento. Esci dalla porta (F), vai dietro e avvia il gruppo. O = torcia", 7);
   };
   // giostra gia' montata (niente piu' voce nel menu): resta per gli strumenti di misura, __cds.goAuto()
@@ -3492,6 +3543,7 @@ async function boot() {
     }
     menu(false);
     if (!(NET && NET.guest)) quickStart();
+    pzSera();
   };
   document.querySelectorAll("#cams button").forEach((b) => (b.onclick = () => setCam(b.dataset.c)));
   document.querySelectorAll("[data-q]").forEach(
@@ -3836,7 +3888,14 @@ async function boot() {
     if (J && J.on) J.update(dt, time, menuOpen);
     if (PZ) {
       PZ.show(pzOn());
-      if (pzOn()) PZ.update(dt, time, env.night > 0.5, pzMe.set(me.x, me.y, me.z));
+      if (pzOn())
+        PZ.update(
+          dt,
+          time,
+          env.night > 0.5,
+          pzMe.set(me.x, me.y, me.z),
+          asm.on && asm.mode === "monta" ? (asm.progress ? asm.progress() : asm.phases.length ? asm.ph / asm.phases.length : 0) : null,
+        );
       // il mio montaggio nel piazzale: corsia dei camion e dove si puo' guidare (nel viaggio no)
       asm.piazzale = J && J.on ? null : PZ.piazzale;
       asm.okWorld = J && J.on ? null : (x, z) => (pzOn() ? PZ.okGuida(x, z) : PZ.okLotto(x, z));
