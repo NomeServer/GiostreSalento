@@ -177,7 +177,7 @@ function crown(seed, kind) {
   return g;
 }
 
-export function buildEnv(scene, WD = 0) {
+export function buildEnv(scene, WD = 0, L = null, CORSIA = null) {
   const E = { mode: "notte" };
   const g = new THREE.Group();
   scene.add(g);
@@ -244,28 +244,10 @@ export function buildEnv(scene, WD = 0) {
     E.dirty = true;
   };
 
-  // terreno
-  const gp = new THREE.PlaneGeometry(160, 160, 1, 1);
-  {
-    const uv = gp.attributes.uv;
-    for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) * 64, uv.getY(i) * 64);
-  }
-  gp.rotateX(-Math.PI / 2);
-  const gm = mesh(gp, M.asphalt, false);
-  g.add(gm);
-  // marciapiedi / aiuole
-  const kerb = [box(0.3, 0.16, 39, 12.2 + WD, 0.08, -6.5), box(16, 0.16, 0.3, 20 + WD, 0.08, 13)];
-  g.add(mesh(kerb, M.plaster));
-  const grass = std({ color: 0x2a3516, roughness: 1 }, { macro: { scale: 0.25, amount: 0.7, rough: 0, tint: [0.6, 0.5, 0.4] } });
-  const gr = new THREE.PlaneGeometry(40, 40);
-  gr.rotateX(-Math.PI / 2);
-  gr.translate(32.4 + WD, 0.12, -7);
-  g.add(mesh(gr, grass, false));
-  const gl = new THREE.PlaneGeometry(40, 60);
-  gl.rotateX(-Math.PI / 2);
-  gl.translate(-33 - WD, 1.15, 0);
-  g.add(mesh(gl, grass, false));
-  // muro dietro e muretto a sinistra
+  // il terreno: nel PIAZZALE (la mia giostra da sola) quello di sempre; nella PIAZZA (le giostre insieme) il terreno
+  // grande con muri, ingresso dei camion e marciapiedi
+  let LZ1 = 46, LW = 60, LD = 160, LCX = 0, LZ0 = -26;
+  // muri: (w, h, x, z, ry) con le uv in metri
   const wl = (w, h, x, z, ry) => {
     const b = new THREE.BoxGeometry(w, h, 0.4);
     const uv = b.attributes.uv;
@@ -273,15 +255,143 @@ export function buildEnv(scene, WD = 0) {
     xf(b, x, h / 2, z, 0, ry);
     return b;
   };
-  g.add(mesh([wl(60 + WD * 2, 3.0, 0, -26.2, 0), wl(59, 1.3, -13 - WD, 3.5, Math.PI / 2)], M.wall));
-  g.add(mesh([box(60 + WD * 2, 0.12, 0.55, 0, 3.05, -26.2)], M.plaster));
-  // edifici bassi sullo sfondo
-  g.add(
-    mesh(
-      [box(9, 4.5, 7, -22 - WD, 3.2, -18), box(14, 6, 8, 9, 3, -38), box(10, 5, 8, 30, 2.5, -34), box(20, 4, 8, -42 - WD, 3, 14)],
-      M.plaster,
-    ),
-  );
+  if (!L) {
+    // terreno
+    const gp = new THREE.PlaneGeometry(160, 160, 1, 1);
+    {
+      const uv = gp.attributes.uv;
+      for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) * 64, uv.getY(i) * 64);
+    }
+    gp.rotateX(-Math.PI / 2);
+    const gm = mesh(gp, M.asphalt, false);
+    g.add(gm);
+    // marciapiedi / aiuole
+    const kerb = [box(0.3, 0.16, 39, 12.2 + WD, 0.08, -6.5), box(16, 0.16, 0.3, 20 + WD, 0.08, 13)];
+    g.add(mesh(kerb, M.plaster));
+    const grass = std({ color: 0x2a3516, roughness: 1 }, { macro: { scale: 0.25, amount: 0.7, rough: 0, tint: [0.6, 0.5, 0.4] } });
+    const gr = new THREE.PlaneGeometry(40, 40);
+    gr.rotateX(-Math.PI / 2);
+    gr.translate(32.4 + WD, 0.12, -7);
+    g.add(mesh(gr, grass, false));
+    const gl = new THREE.PlaneGeometry(40, 60);
+    gl.rotateX(-Math.PI / 2);
+    gl.translate(-33 - WD, 1.15, 0);
+    g.add(mesh(gl, grass, false));
+    // muro dietro e muretto a sinistra
+    g.add(mesh([wl(60 + WD * 2, 3.0, 0, -26.2, 0), wl(59, 1.3, -13 - WD, 3.5, Math.PI / 2)], M.wall));
+    g.add(mesh([box(60 + WD * 2, 0.12, 0.55, 0, 3.05, -26.2)], M.plaster));
+    // edifici bassi sullo sfondo
+    g.add(
+      mesh(
+        [box(9, 4.5, 7, -22 - WD, 3.2, -18), box(14, 6, 8, 9, 3, -38), box(10, 5, 8, 30, 2.5, -34), box(20, 4, 8, -42 - WD, 3, 14)],
+        M.plaster,
+      ),
+    );
+  } else {
+    /* ---- la PIAZZA (piazzale.js LOTTO e CORSIA): il terreno grande, uguale per tutte le giostre ----
+       Asfalto dentro i muri; fuori, tutt'intorno, l'erba. Muro alto 3 m dietro (-z), muretti da 1,3 m sugli altri tre
+       lati; nel muretto di sinistra (x0) l'INGRESSO dei camion, largo quanto la corsia piu' 1 m per parte. Lungo i muri,
+       dentro, il marciapiede (1,2 m). Fuori, edifici bassi. Davanti, l'insegna LUNA PARK. Gli urti dei muri sono il
+       recinto del giocatore (main.js) e l'okGuida dei camion (piazzale.js). */
+    const LX0 = L.x0,
+      LX1 = L.x1;
+    LZ0 = L.z0;
+    LZ1 = L.z1;
+    LW = LX1 - LX0;
+    LD = LZ1 - LZ0;
+    LCX = (LX0 + LX1) / 2;
+    const LCZ = (LZ0 + LZ1) / 2,
+      IZ0 = CORSIA.fascia.z0 - 1,
+      IZ1 = CORSIA.fascia.z1 + 1;
+    const gp = new THREE.PlaneGeometry(LW, LD, 1, 1);
+    {
+      const uv = gp.attributes.uv;
+      for (let i = 0; i < 4; i++) uv.setXY(i, (uv.getX(i) * LW) / 2.5, (uv.getY(i) * LD) / 2.5);
+    }
+    gp.rotateX(-Math.PI / 2);
+    gp.translate(LCX, 0, LCZ);
+    const gm = mesh(gp, M.asphalt, false);
+    g.add(gm);
+    // la strada che entra dall'ingresso (asfalto fino a 30 m fuori)
+    const gs = new THREE.PlaneGeometry(30, IZ1 - IZ0 + 4, 1, 1);
+    {
+      const uv = gs.attributes.uv;
+      for (let i = 0; i < 4; i++) uv.setXY(i, (uv.getX(i) * 30) / 2.5, (uv.getY(i) * (IZ1 - IZ0 + 4)) / 2.5);
+    }
+    gs.rotateX(-Math.PI / 2);
+    gs.translate(LX0 - 15, 0.005, (IZ0 + IZ1) / 2);
+    g.add(mesh(gs, M.asphalt, false));
+    // erba fuori dai muri (quattro fasce da 60 m)
+    const grass = std({ color: 0x2a3516, roughness: 1 }, { macro: { scale: 0.25, amount: 0.7, rough: 0, tint: [0.6, 0.5, 0.4] } });
+    const GF = 60,
+      gr = [
+        [LW + 2 * GF, GF, LCX, LZ0 - GF / 2],
+        [LW + 2 * GF, GF, LCX, LZ1 + GF / 2],
+        [GF, LD, LX0 - GF / 2, LCZ],
+        [GF, LD, LX1 + GF / 2, LCZ],
+      ].map(([w, d, x, z]) => {
+        const q = new THREE.PlaneGeometry(w, d);
+        q.rotateX(-Math.PI / 2);
+        q.translate(x, -0.01, z);
+        return q;
+      });
+    g.add(mesh(merge(gr), grass, false));
+    const LH = 1.3;
+    g.add(
+      mesh(
+        [
+          wl(LW + 0.4, 3.0, LCX, LZ0 - 0.2, 0), // dietro
+          wl(LW + 0.4, LH, LCX, LZ1 + 0.2, 0), // davanti
+          wl(LD, LH, LX1 + 0.2, LCZ, Math.PI / 2), // destra
+          wl(IZ0 - LZ0, LH, LX0 - 0.2, (LZ0 + IZ0) / 2, Math.PI / 2), // sinistra, fino all'ingresso
+          wl(LZ1 - IZ1, LH, LX0 - 0.2, (IZ1 + LZ1) / 2, Math.PI / 2), // sinistra, dopo l'ingresso
+        ],
+        M.wall,
+      ),
+    );
+    g.add(
+      mesh(
+        [
+          box(LW + 0.8, 0.12, 0.55, LCX, 3.05, LZ0 - 0.2),
+          box(LW + 0.8, 0.1, 0.5, LCX, LH + 0.05, LZ1 + 0.2),
+          box(0.5, 0.1, LD, LX1 + 0.2, LH + 0.05, LCZ),
+          box(0.5, 0.1, IZ0 - LZ0, LX0 - 0.2, LH + 0.05, (LZ0 + IZ0) / 2),
+          box(0.5, 0.1, LZ1 - IZ1, LX0 - 0.2, LH + 0.05, (IZ1 + LZ1) / 2),
+          // pilastri dell'ingresso
+          box(0.7, 1.9, 0.7, LX0 - 0.2, 0.95, IZ0),
+          box(0.7, 1.9, 0.7, LX0 - 0.2, 0.95, IZ1),
+        ],
+        M.plaster,
+      ),
+    );
+    // marciapiede lungo i muri, dentro (1,2 m, alto 0,16; aperto all'ingresso)
+    const MW = 1.2;
+    g.add(
+      mesh(
+        [
+          box(LW, 0.16, MW, LCX, 0.08, LZ0 + MW / 2),
+          box(LW, 0.16, MW, LCX, 0.08, LZ1 - MW / 2),
+          box(MW, 0.16, LD - 2 * MW, LX1 - MW / 2, 0.08, LCZ),
+          box(MW, 0.16, IZ0 - LZ0 - MW, LX0 + MW / 2, 0.08, (LZ0 + MW + IZ0) / 2),
+          box(MW, 0.16, LZ1 - MW - IZ1, LX0 + MW / 2, 0.08, (IZ1 + LZ1 - MW) / 2),
+        ],
+        M.plaster,
+      ),
+    );
+    // edifici bassi fuori dai muri (sfondo)
+    g.add(
+      mesh(
+        [
+          box(14, 6, 8, LCX - 20, 3, LZ0 - 12),
+          box(10, 5, 8, LCX + 18, 2.5, LZ0 - 10),
+          box(20, 4, 8, LX0 - 16, 2, LZ1 - 25),
+          box(9, 4.5, 7, LX1 + 12, 2.25, LCZ + 10),
+          box(16, 5, 8, LX1 + 14, 2.5, LZ0 + 20),
+        ],
+        M.plaster,
+      ),
+    );
+  }
 
   // ---- alberi: tolti (ottimizzazione), il blocco resta spento ----
   const TREES = false;
@@ -418,18 +528,19 @@ export function buildEnv(scene, WD = 0) {
     q.fillStyle = "#ffe640";
     q.fillText(txt, w / 2, h * 0.5);
   };
-  addPanel(13, 4.2, 8, 3.6, 46, Math.PI, facade("#2a7fe0", "#f2a320", "LUNA PARK"));
+  E.fairZ = L ? LZ1 + 1.5 : 46;
+  addPanel(13, 4.2, 8, 3.6, E.fairZ, Math.PI, facade("#2a7fe0", "#f2a320", "LUNA PARK"));
   // finte attrazioni tolte (tappa 1 del sistema piazza, 2026-12-12): pannelli AUTOSCONTRO, TIRO A SEGNO,
   // ZUCCHERO FILATO, PESCA e tre dei quattro blocchi neri dietro. Resta LUNA PARK, l'insegna del posto, col suo
   // blocco nero dietro (14 x 5,4 m): e' il supporto dell'insegna, senza galleggerebbe a 1,5 m da terra.
-  g.add(mesh([box(14, 5.4, 5, 8, 2.7, 48.7)], M.black));
+  g.add(mesh([box(14, 5.4, 5, 8, 2.7, E.fairZ + 2.7)], M.black));
   // ruota panoramica e catenarie di lampadine: tolte dal piazzale (richiesta)
 
   // ---- scena proxy per riflessi ----
   const px = new THREE.Scene();
   px.add(new THREE.Mesh(new THREE.SphereGeometry(90, 24, 16), skyMat));
   const gd = new THREE.Mesh(
-    new THREE.CircleGeometry(80, 24).rotateX(-Math.PI / 2),
+    new THREE.CircleGeometry(L ? Math.hypot(LW, LD) / 2 + 10 : 80, 24).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0x0c0c0d }),
   );
   px.add(gd);
@@ -449,7 +560,7 @@ export function buildEnv(scene, WD = 0) {
     new THREE.MeshBasicMaterial({ color: 0x020302 }),
   );
   if (TREES) px.add(tp);
-  px.add(new THREE.Mesh(merge([wl(60, 3, 0, -26.2, 0)]), tp.material));
+  px.add(new THREE.Mesh(merge([L ? wl(LW, 3, LCX, LZ0 - 0.2, 0) : wl(60, 3, 0, -26.2, 0)]), tp.material));
   E.proxy = px;
   E.proxyGround = gd.material;
   E.proxyDeck = deckP.material;

@@ -1631,13 +1631,15 @@ export function buildAssembly(scene, { S, ride, booth, crowd, audio, me, put, to
     } else if (a.kind === "leave") {
       A.leave = 1;
       A.leaveA = a;
-      A.lpts = [
-        [WX0, 33.2],
-        [-6.5, 35.6],
-        [0, 35.2],
-        [14, 32],
-        [40, 27],
-      ];
+      A.lpts = A.piazzale
+        ? biancoVia(A.piazzale)
+        : [
+            [WX0, 33.2],
+            [-6.5, 35.6],
+            [0, 35.2],
+            [14, 32],
+            [40, 27],
+          ];
       T2.LT = 10.2;
       T2.KP = 0;
       T2.th = T2.psi;
@@ -1645,7 +1647,56 @@ export function buildAssembly(scene, { S, ride, booth, crowd, audio, me, put, to
       W.open(0);
     }
   }
+  /* nel PIAZZALE del gioco (A.piazzale = { lotto, corsia }, lo assegna main.js; nel viaggio e per i compagni non c'e')
+     il rimorchio bianco se ne va e arriva per la CORSIA DEI CAMION dall'ingresso fisso (piazzale.js): avanti verso
+     la mia folla (vuota mentre monto e smonto), a sinistra, giu' per il raccordo e fuori per la fascia fino al muro. */
+  function biancoVia(P) {
+    const r = P.corsia.raccordo,
+      f = P.corsia.fascia,
+      xr = (r.x0 + r.x1) / 2,
+      zf = (f.z0 + f.z1) / 2;
+    return [
+      [WX0, 33.2],
+      [WX0 - 3.3, 35.5],
+      [xr + 2.5, 33.5],
+      [xr, 28],
+      [xr, 12],
+      [xr - 1, zf + 5],
+      [xr - 5, zf + 1],
+      [xr - 12, zf],
+      [P.lotto.x0 - 8, zf],
+    ];
+  }
+  // l'arrivo e' l'uscita al contrario (in retromarcia): il rimorchio sul percorso, il trattore 4,9 m piu' avanti
+  let arrP = null;
+  function arriveP(k) {
+    if (!arrP) {
+      const pts = [[WX0, WZ0], [WX0, WZ0 + 4.9], ...biancoVia(A.piazzale)],
+        L = [0];
+      for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      arrP = { pts, L };
+    }
+    const at = (s) => {
+      const { pts, L } = arrP;
+      s = Math.max(0, Math.min(L[L.length - 1], s));
+      let i = 1;
+      while (i < L.length - 1 && L[i] < s) i++;
+      const t = (s - L[i - 1]) / Math.max(1e-6, L[i] - L[i - 1]),
+        dx = pts[i][0] - pts[i - 1][0],
+        dz = pts[i][1] - pts[i - 1][1];
+      return { x: pts[i - 1][0] + dx * t, z: pts[i - 1][1] + dz * t, h: Math.atan2(-dx, -dz) };
+    };
+    const s = (1 - smooth(0, 1, k)) * (arrP.L[arrP.L.length - 1] - 4.9),
+      w = at(s),
+      c = at(s + 4.9);
+    W.g.visible = T2.g.visible = true;
+    W.g.position.set(w.x, 0, w.z);
+    W.g.rotation.y = w.h + Math.PI;
+    Object.assign(T2, { x: c.x, z: c.z, psi: c.h, th: w.h, v: 0, st: 0, LT: 0 });
+    pose(T2);
+  }
   function arriveAt(k) {
+    if (A.piazzale) return arriveP(k);
     const z = lerp(WZ0 + 42, WZ0, smooth(0, 1, k));
     W.g.visible = T2.g.visible = true;
     W.g.position.set(WX0, 0, z);
@@ -2135,7 +2186,7 @@ export function buildAssembly(scene, { S, ride, booth, crowd, audio, me, put, to
       }
     }
     if (A.arr) {
-      A.arr += dt / 9;
+      A.arr += dt / (A.piazzale ? 9 + (arrP ? arrP.L[arrP.L.length - 1] : 120) / 9 : 9);
       arriveAt(Math.min(1, A.arr));
       if (A.arr >= 1) {
         A.arr = 0;
@@ -2147,7 +2198,7 @@ export function buildAssembly(scene, { S, ride, booth, crowd, audio, me, put, to
       pose(T2);
       W.g.position.set(T2.x + 4.9 * Math.sin(T2.th), 0, T2.z + 4.9 * Math.cos(T2.th));
       W.g.rotation.y = T2.th + Math.PI;
-      if (dn || T2.x > 34 || (A.leave += dt) > 30) {
+      if (A.piazzale ? dn || T2.x < A.piazzale.lotto.x0 - 4 || (A.leave += dt) > 120 : dn || T2.x > 34 || (A.leave += dt) > 30) {
         if (!A.career) W.g.visible = T2.g.visible = false;
         A.leave = 0;
         complete(A.leaveA);

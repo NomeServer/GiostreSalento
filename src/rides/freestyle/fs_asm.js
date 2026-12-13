@@ -1687,7 +1687,9 @@ export function buildFsAssembly(
       );
     }
     for (const [x, z] of pts) {
-      if (!A.career && (z < -24 || z > 46 || x < -34 || x > 46)) return false;
+      if (A.okWorld) {
+        if (!A.okWorld(x, z)) return false; // piazzale del gioco (main.js): bordi e piazzole dei compagni
+      } else if (!A.career && (z < -24 || z > 46 || x < -34 || x > 46)) return false;
       if (
         !t.LT &&
         !t.hitched &&

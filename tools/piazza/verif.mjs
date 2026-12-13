@@ -1,10 +1,11 @@
 // Verifica del piazzale (tappa 1 del sistema piazza): il gioco fa ancora tutto senza viaggio e senza BMW.
 // Menu senza viaggio, montaggio completo, apertura, giro dal quadro, pochette (versamento alla posa o cassaforte),
 // smontaggio completo, profilo dopo un ricaricamento, nessun errore. Ogni passo aspetta la sua condizione, non un tempo.
-// Prima: node build.mjs. Uso: node tools/piazza/verif.mjs <crazy|freestyle|kamikaze|frysbee> [porta]
+// Prima: node build.mjs. Uso: node tools/piazza/verif.mjs <crazy|freestyle|kamikaze|frysbee> [porta] [piazzale|piazza]
 import { open } from "../touch/cdp.mjs";
 const ride = process.argv[2] || "crazy",
   port = +(process.argv[3] || 9801),
+  MODO = process.argv[4] || "piazzale", // piazzale (la mia giostra da sola) o piazza (con i compagni)
   FS = ride !== "crazy", // base Free Style (cassa, operai, START)
   SAFE = ride === "freestyle"; // solo il Free Style ha la cassaforte sul rimorchio
 const W = 30000;
@@ -13,7 +14,13 @@ const ok = (cond, what, info = "") => {
   R.push(!!cond);
   console.log(`${cond ? "OK" : "NO"}  [${ride}] ${what}  ${typeof info === "string" ? info : JSON.stringify(info)}`);
 };
-const { ev, send, waitFor, close } = await open({ ride, t: "giorno", port, size: "1280,800" });
+const { ev, send, waitFor, close } = await open({ ride, t: "giorno", port, size: "1280,800", extra: "&modo=" + MODO });
+if (MODO === "piazza")
+  ok(
+    await waitFor("__cds.PIAZZA && __cds.PZ && Object.keys(__cds.PZ.kits).length>0", 60000),
+    "piazza: compagni gia' montati nelle piazzole",
+    await ev("__cds.PZ?JSON.stringify({kits:Object.values(__cds.PZ.kits).map(k=>k.kind+':'+k.st),fuori:__cds.PZ.fuori}):'nessuna piazza'"),
+  );
 // n fotogrammi del gioco (per i controlli "non compare": si lascia girare il ciclo, non un tempo)
 const frames = (n) => ev(`new Promise(r=>{let k=${n};(function f(){if(--k<=0)r(1);else requestAnimationFrame(f)})()})`);
 // salta le fasi col tasto B (come gli strumenti di misura) finche' vale la condizione

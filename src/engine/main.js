@@ -11,6 +11,8 @@ import { disposeRoots } from "./dispose.js";
 import { buildSharer } from "./share.js";
 import { rideDef, loadRide, loadRides } from "./ridedef.js";
 import { kitFloorLocal } from "./complife.js";
+import { buildPiazza } from "../piazza/piazza_kits.js";
+import { LOTTO, CORSIA } from "../piazza/piazzale.js";
 import { rideBack, carSpot, placeCar, buildParkedCar, carHit } from "./ridecar.js";
 import { prewarm } from "./prewarm.js";
 // misure delle giostre: le danno i loro pacchetti (si leggono solo quando il pacchetto e' caricato)
@@ -359,7 +361,13 @@ async function boot() {
   const myRoots = [],
     cap = (f) => captureRoots(scene, myRoots, f),
     capNoSun = (f) => noSunRoots(scene, myRoots, f);
-  const env = buildEnv(scene, RD.cam.envWide);
+  /* due modi (menu): PIAZZALE = la mia giostra da sola, il terreno di sempre; PIAZZA = le giostre insieme con la
+     riunione (piazzale.js, piazza_kits.js), il terreno grande. Il modo si sceglie dal menu e si tiene per la sessione;
+     ?modo=piazza o ?modo=piazzale nell'indirizzo lo forzano (prove). La piazza c'e' solo in partita da solo. */
+  const PIAZZA = (Q.get("modo") || sessionStorage.getItem("modo")) === "piazza";
+  const env = PIAZZA ? buildEnv(scene, 0, LOTTO, CORSIA) : buildEnv(scene, RD.cam.envWide);
+  // lo zoom del drone: nella piazza arriva a inquadrare tutto il terreno (nel piazzale resta fermo a 34 m)
+  const DRONE_MAX = PIAZZA ? Math.ceil(Math.max(-LOTTO.x0, LOTTO.x1, -LOTTO.z0, LOTTO.z1) * 1.15) : 34;
   // ombre del sole: solo i pezzi delle giostre (layer SUN_L). Le ombre dei fari delle giostre restano su tutto
   const SUN_L = 5;
   env.sun.shadow.camera.layers.set(SUN_L);
@@ -429,7 +437,7 @@ async function boot() {
     ? new THREE.Mesh(new THREE.BoxGeometry(13, 4, 1), new THREE.MeshBasicMaterial({ color: 0x8a6a30 }))
     : null;
   if (pfair) {
-    pfair.position.set(8, 4, 45);
+    pfair.position.set(8, 4, env.fairZ - 1);
     proxy.add(pfair);
   }
   const cubeRT = new THREE.WebGLCubeRenderTarget(128, {
@@ -485,6 +493,12 @@ async function boot() {
     menuOpen = true,
     MODE = "menu",
     NET = null;
+  /* i compagni nel piazzale (piazza_kits.js): solo in partita da solo e fuori dal viaggio. KITS() = i kit che ci sono
+     in scena adesso: quelli del viaggio se il viaggio e' acceso, se no quelli del piazzale (o nessuno) */
+  let PZ = null;
+  const pzOn = () => !!(PZ && !(NET && NET.on) && !(J && J.on));
+  const KITS = () => (J && J.on && J.kits ? J.kits : pzOn() ? PZ.kits : null);
+  const mirOn = (k) => !!(J && J.on && J.mirrorOn === k.id);
   const ctl = booth.ctl;
   let toastT = 0;
   const toast = (t, s = 2.8) => {
@@ -1559,9 +1573,9 @@ async function boot() {
     rideS = new THREE.Vector3();
   function rideTargets() {
     const out = [];
-    if (J && J.on && J.kits)
-      for (const k of Object.values(J.kits)) {
-        if (k.st !== "mounted" || !k.wrap.visible || J.mirrorOn === k.id || !chainVis(k.wrap)) continue;
+    if (KITS())
+      for (const k of Object.values(KITS())) {
+        if (k.st !== "mounted" || !k.wrap.visible || mirOn(k) || !chainVis(k.wrap)) continue;
         out.push({
           root: k.wrap,
           n: k.seats,
@@ -2143,8 +2157,8 @@ async function boot() {
   const kitP = new THREE.Vector3();
   function kitFloor(x, z, cur) {
     let best = 0;
-    for (const k of Object.values(J.kits || {})) {
-      if (k.st !== "mounted" || !k.wrap.visible || J.mirrorOn === k.id || !chainVis(k.wrap)) continue;
+    for (const k of Object.values(KITS() || {})) {
+      if (k.st !== "mounted" || !k.wrap.visible || mirOn(k) || !chainVis(k.wrap)) continue;
       const M = k.wrap.matrixWorld,
         key = M.elements[12] + M.elements[13] * 7 + M.elements[14] * 13 + M.elements[8] * 17;
       if (!k.invM || k.invK !== key) {
@@ -2162,8 +2176,8 @@ async function boot() {
   // urti contro le giostre dei compagni: il giocatore passa nelle coordinate della giostra, si spinge fuori dai suoi muri, si torna
   const kitQ = new THREE.Vector3();
   function kitCollide(R) {
-    for (const k of Object.values(J.kits)) {
-      if (k.st !== "mounted" || !k.wrap.visible || J.mirrorOn === k.id || !k.invM) continue;
+    for (const k of Object.values(KITS() || {})) {
+      if (k.st !== "mounted" || !k.wrap.visible || mirOn(k) || !k.invM) continue;
       const cols = k.K.S && k.K.S.col;
       if (!cols) continue;
       kitQ.set(me.x, me.y, me.z).applyMatrix4(k.invM);
@@ -2221,7 +2235,7 @@ async function boot() {
   };
   function floorAll(x, z, cur) {
     const f0 = Math.max(floorHeight(x, z, cur), motFloor(x, z, cur)),
-      f = J && J.on && J.kits ? Math.max(f0, kitFloor(x, z, cur)) : f0;
+      f = KITS() ? Math.max(f0, kitFloor(x, z, cur)) : f0;
     if (!REM || !REM.KM || !(J && J.on)) return f;
     const prog = J.own ? J.hostProg : J.remote && J.remote["c_" + REM.id] ? J.remote["c_" + REM.id].d.prog : 0;
     if (!(prog >= 0.999)) return f;
@@ -2306,8 +2320,14 @@ async function boot() {
       me.x += (me.vx * dt) / n;
       me.z += (me.vz * dt) / n;
       if (!J || !J.on) {
-        me.x = clamp(me.x, -40, 40);
-        me.z = clamp(me.z, -25.7, 40);
+        if (PIAZZA) {
+          // il recinto della piazza (piazzale.js LOTTO): i muri, 0,5 m di qua
+          me.x = clamp(me.x, LOTTO.x0 + 0.5, LOTTO.x1 - 0.5);
+          me.z = clamp(me.z, LOTTO.z0 + 0.5, LOTTO.z1 - 0.5);
+        } else {
+          me.x = clamp(me.x, -40, 40);
+          me.z = clamp(me.z, -25.7, 40);
+        }
       }
       const push = (ax, az, bx, bz, rr) => {
         const ex = bx - ax,
@@ -2324,7 +2344,7 @@ async function boot() {
         }
       };
       for (const c of S.col) if (!c.off && has(c.t) && me.y < c.y1 - 0.02 && me.y + 1.5 > c.y0) push(c.ax, c.az, c.bx, c.bz, c.r);
-      if (J && J.on && J.kits) kitCollide(R);
+      if (KITS()) kitCollide(R);
       if (J && J.on && i === n - 1) {
         const p = W.toWorld(me.x, me.z),
           q = W.push(p.x, p.z, 0.3, me.y - W.ground(me.x, me.z) < 0.7);
@@ -2470,8 +2490,8 @@ async function boot() {
     } else {
       // la vetrina della schermata iniziale gira piano da sola; il drone del giocatore sta fermo e gira solo trascinando (pointermove)
       if (demo && !CAM.dragging) CAM.orbit += dt * 0.05;
-      const h = 6 + CAM.pitch * -9,
-        d = CAM.dist;
+      const d = CAM.dist,
+        h = 6 + CAM.pitch * -9 + Math.max(0, d - 34) * 0.6; // oltre i 34 m il drone sale: dall'alto si vede tutto il piazzale
       tp.set(Math.sin(CAM.orbit) * d, Math.max(1, h + RD.cam.droneUp), Math.cos(CAM.orbit) * d);
       tm.lookAt(tp, V(0, RD.cam.lookY, 0), V(0, 1, 0));
       q1.setFromRotationMatrix(tm);
@@ -2513,9 +2533,9 @@ async function boot() {
   // ogni fotogramma: le casse delle giostre dei compagni (schermi, console, musica, ritorno in automatico)
   const kitBP = new THREE.Vector3();
   function kitCasse(dt) {
-    if (!(J && J.on && J.kits)) return;
-    for (const k of Object.values(J.kits)) {
-      if (!k.cassaPost || !k.wrap.visible || k.st !== "mounted" || J.mirrorOn === k.id) continue;
+    if (!KITS()) return;
+    for (const k of Object.values(KITS())) {
+      if (!k.cassaPost || !k.wrap.visible || k.st !== "mounted" || mirOn(k)) continue;
       const B = k.K.booth;
       let inC = false;
       if (B && B.group) {
@@ -2585,9 +2605,9 @@ async function boot() {
   };
   // sgabelli e divanetti delle casse delle giostre dei compagni (in piazza, montate)
   function kitCtl() {
-    if (!(J && J.on && J.kits)) return [];
+    if (!KITS()) return [];
     const out = [];
-    for (const k of Object.values(J.kits)) if (k.sitCtl && k.wrap.visible && k.st === "mounted" && chainVis(k.wrap)) out.push(...k.sitCtl);
+    for (const k of Object.values(KITS())) if (k.sitCtl && k.wrap.visible && k.st === "mounted" && chainVis(k.wrap)) out.push(...k.sitCtl);
     return out;
   }
   function pick() {
@@ -2814,7 +2834,7 @@ async function boot() {
       else if (p && (p.c.type === "pot" || p.c.type === "fader")) setPot(p.c.id, p.c.v - s * 0.5);
       else if (p && p.c.type === "tog") toggle(p.c.id, s < 0);
       else if (p && p.c.type === "dj") dj.wheel(s, audio);
-      else if (CAM.mode === "drone") CAM.dist = clamp(CAM.dist + s, 9, 34);
+      else if (CAM.mode === "drone") CAM.dist = clamp(CAM.dist + s, 9, DRONE_MAX);
       else CAM.fov = clamp(CAM.fov + s * 3, 22, 95);
     },
     { passive: false },
@@ -3245,8 +3265,20 @@ async function boot() {
   };
   $("#goasm").onclick = () => goAsm("monta");
   $("#godis").onclick = () => goAsm("smonta");
-  // "Avvia piazza": la porta del piazzale (partita da solo); dentro, montaggio, smontaggio e apertura
-  $("#gopz").onclick = () => $("#menu").classList.add("inpz");
+  // i due modi: "Piazzale" (la mia giostra da sola) e "Piazza" (le giostre insieme). Dentro, montaggio, smontaggio e
+  // apertura. Cambiare modo ricarica la pagina (il terreno e le altre giostre si preparano al caricamento).
+  const vaiModo = (m) => {
+    if ((m === "piazza") === PIAZZA) {
+      $("#pzscelta i").textContent = PIAZZA ? "Piazza" : "Piazzale";
+      $("#menu").classList.add("inpz");
+      return;
+    }
+    sessionStorage.setItem("modo", m);
+    if (Q.get("modo")) location.search = location.search.replace(/modo=\w+/, "modo=" + m);
+    else location.reload();
+  };
+  $("#gopz").onclick = () => vaiModo("piazzale");
+  $("#gopiazza").onclick = () => vaiModo("piazza");
   $("#gores").onclick = () => {
     menu(false);
     if (asm.on || (J && J.on)) return;
@@ -3742,6 +3774,7 @@ async function boot() {
     crowdN = 0;
   const onRide = (a) => a.state === "seduto" || a.state === "siede" || a.state === "scende" || a.state === "sale";
   const tmpDj = new THREE.Vector3();
+  const pzMe = new THREE.Vector3();
   function frame(dt) {
     time += dt;
     if ((sunT -= dt) <= 0) {
@@ -3801,6 +3834,13 @@ async function boot() {
     phases(dt);
     asm.update(dt, time, ui() ? {} : keys);
     if (J && J.on) J.update(dt, time, menuOpen);
+    if (PZ) {
+      PZ.show(pzOn());
+      if (pzOn()) PZ.update(dt, time, env.night > 0.5, pzMe.set(me.x, me.y, me.z));
+      // il mio montaggio nel piazzale: corsia dei camion e dove si puo' guidare (nel viaggio no)
+      asm.piazzale = J && J.on ? null : PZ.piazzale;
+      asm.okWorld = J && J.on ? null : (x, z) => (pzOn() ? PZ.okGuida(x, z) : PZ.okLotto(x, z));
+    }
     $("#hud").classList.toggle("hide2", !!(J && J.on && (J.drv || (SITE.on && !asm.on))));
     G.music = audio.playing && st.mains;
     G.level = audio.level;
@@ -4091,6 +4131,17 @@ REC ${f((now - DBG.rec.t0) / 1000, 0)}/60 s`;
   quality();
   if (Q.get("t")) env.setMode(Q.get("t"));
   demoOn();
+  // i compagni nel piazzale (gia' montati): caricati prima della compilazione degli shader, cosi' sono pronti anche loro.
+  // ?compagni=0 = senza compagni (per le misure di confronto)
+  if (PIAZZA && Q.get("compagni") !== "0")
+    try {
+      await load(80, "Arrivano le altre giostre…");
+      PZ = await buildPiazza({ myId: RC.id, scene, env, camera, log: (m) => console.warn(m) });
+      PZ.show(pzOn());
+    } catch (e) {
+      logE("piazzale", e);
+      PZ = null;
+    }
   await load(90, "Compilo gli shader…");
   updateEnv(1, true);
   await prewarm(renderer, scene, camera);
@@ -4099,11 +4150,16 @@ REC ${f((now - DBG.rec.t0) / 1000, 0)}/60 s`;
   $("#load").style.opacity = 0;
   setTimeout(() => $("#load").remove(), 600);
   menu(true);
+  if (PIAZZA) vaiModo("piazza"); // appena ricaricata nella piazza: subito le scelte (Montaggio, Smontaggio, Apri)
   marks();
   // agganci per le prove (tools/touch, misure): esistono solo col parametro di sviluppo ?dev, mai sul sito normale
   if (Q.has("dev"))
     window.__cds = {
     keys, // tasti premuti (anche quelli dei comandi touch): per le prove
+    PIAZZA, // true = modo piazza (le giostre insieme)
+    get PZ() {
+      return PZ;
+    },
     goAuto: () => goAuto(),
     get mini() {
       return MINI && MINI.test;
