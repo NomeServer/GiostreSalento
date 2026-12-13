@@ -6,7 +6,7 @@ export const KMGUIDE = tr([
   ["2. Consenso operatore", "selettore sul quadro in cassa (G). Gli strumenti in alto segnano L1 L2 L3, Hz e gli ampere"],
   [
     "3. Giro di prova",
-    "a vuoto: ACCELERATORE su (↑), poi gira la DIREZIONE (N) ogni volta che il braccio torna indietro: il pendolo prende slancio finché passa sopra e fa i giri a 360°. Poi controcoppia (N) e FRENO (X, tienilo premuto) finché si ferma in basso. Oppure C: il giro lo fa il programma da solo",
+    "a vuoto: due bottoni rossi, SPINTA A SINISTRA (←) e SPINTA A DESTRA (→), da tenere premuti: spingi da una parte, poi dall'altra ogni volta che il braccio torna indietro, e il pendolo prende slancio finché passa sopra e fa i giri a 360°. Per fermarlo spingi contro il verso in cui va, finché si ferma in basso. Oppure C: il giro lo fa il programma da solo",
   ],
   ["4. Biglietti", "la fila è sulla pedana dei biglietti davanti alla cassa (si sale dal piccolo gradino), allo sportello: F e ti siedi, prendi i soldi e dai i biglietti. I chiama un cassiere"],
   [
@@ -15,7 +15,7 @@ export const KMGUIDE = tr([
   ],
   ["6. «Vai, chiudi»", "l’operaio chiude il cancelletto, gli operai chiudono i maniglioni e portano i biglietti alla cassa"],
   ["7. Spia MARCIA", "accesa = puoi partire. Cliccala per sapere cosa manca"],
-  ["8. Fine giro", "bracci fermi in basso col freno; APERTURA MANIGLIONI (Z): la gente scende, va verso la testa (chi è davanti attraversa fra cassa e rialzo dell’attacco) ed esce dagli scalini dietro la cassa, dal cancelletto"],
+  ["8. Fine giro", "bracci fermi in basso (spingendo contro); APERTURA MANIGLIONI (Z): la gente scende, va verso la testa (chi è davanti attraversa fra cassa e rialzo dell’attacco) ed esce dagli scalini dietro la cassa, dal cancelletto"],
   ["Operatore e cassiere", "B chiama un operatore al quadro che fa i giri da solo, I chiama il cassiere"],
   ["Montaggio (menu)", "12 passi: " + KZ_CFG.steps.map((t, i) => i + 1 + ". " + t).join(" · ") + ". Segno giallo = dove si lavora; F fai (alcuni lavori: tieni premuto F), N fanno gli operai, B salta il passo"],
   ["Smontaggio (menu)", "gli stessi passi al contrario: alla fine torre coricata, rosone in coda, pannelli nelle rastrelliere, martinetti sdraiati, tacchi nel cassone e nelle gondole"],
@@ -28,9 +28,8 @@ export const KMHELP =
     ["1 2 3 4", "cassa, quadro, schermi (Fun-Led / strumenti), console"],
     ["5 6 7 8 9 0", "a bordo, drone, pedana, sotto, pubblico, gruppo"],
     ["G", "consenso operatore"],
-    ["↑ ↓ / ←", "acceleratore su / giù / a zero"],
+    ["← / → (tieni premuto)", "spinta a sinistra / a destra"],
     ["N", "direzione"],
-    ["X (tieni premuto)", "freno"],
     ["C", "giro automatico (programma)"],
     ["Z", "apertura maniglioni"],
     ["K", "fari LED"],

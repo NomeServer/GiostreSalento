@@ -944,7 +944,7 @@ async function boot() {
     else if (c.id === "giu") fsDeck(false);
     else if (c.id === "sgancio") fsFree();
     else if (c.id === "freno") c.t = 1.2;
-    else if (c.id === "acc") c.t = 0.6;
+    else if (c.id === "acc" || c.id === "spSx" || c.id === "spDx") c.t = 0.6;
   }
   function fsApply() {
     const mains = demo || G.gruppo === 2,
@@ -962,7 +962,12 @@ async function boot() {
       // guida a mano: due bottoni rossi, ACCELERATORE (tieni premuto, o freccia su) e FRENO (tieni premuto, o X / freccia giu')
       // Frysbee: una levetta come al Free Style (avanti spinge, indietro frena)
       const frLev = FR ? (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown || keys.KeyX ? 1 : 0) || (drag && drag.joy ? drag.v : 0) : 0;
-      let accH = FR ? frLev > 0.3 : !!keys.ArrowUp || (ctl.acc && (ctl.acc.t || 0) > 0);
+      // Kamikaze: due bottoni rossi, SPINTA A SINISTRA (o freccia sinistra) e SPINTA A DESTRA (o freccia destra);
+      // niente acceleratore e niente freno: si dondola e si ferma spingendo da una parte e dall'altra
+      const KS = !!ctl.spSx,
+        spL = KS && (!!keys.ArrowLeft || (ctl.spSx.t || 0) > 0),
+        spR = KS && (!!keys.ArrowRight || (ctl.spDx.t || 0) > 0);
+      let accH = FR ? frLev > 0.3 : KS ? spL !== spR : !!keys.ArrowUp || (ctl.acc && (ctl.acc.t || 0) > 0);
       // da fermo non si spinge se c'e' gente che sale o scende, maniglioni aperti o qualcuno sulla pedana
       if (accH && !st.auto && ride.still && st.power && !demo) {
         const w = fsWhy();
@@ -975,10 +980,17 @@ async function boot() {
         }
       }
       st.acc = accH ? 1 : 0;
-      st.dir = ctl.dirG.on ? -1 : 1;
-      st.brake = FR ? frLev < -0.3 : !!keys.KeyX || !!keys.ArrowDown || (ctl.freno.t || 0) > 0;
-      ctl.freno.lit = mains && st.brake;
-      if (ctl.acc) ctl.acc.lit = mains && accH;
+      if (KS) {
+        if (spL !== spR) st.dir = spL ? -1 : 1;
+        st.brake = false;
+        ctl.spSx.lit = mains && accH && spL;
+        ctl.spDx.lit = mains && accH && spR;
+      } else {
+        st.dir = ctl.dirG.on ? -1 : 1;
+        st.brake = FR ? frLev < -0.3 : !!keys.KeyX || !!keys.ArrowDown || (ctl.freno.t || 0) > 0;
+        ctl.freno.lit = mains && st.brake;
+        if (ctl.acc) ctl.acc.lit = mains && accH;
+      }
       if (st.acc > 0.02 && !st.auto && !G.kzRunT && FF.allClosed() && power) FF.run = 1;
     }
     const lv = FR ? (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown || keys.KeyX ? 1 : 0) : KZ ? 0 : (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
@@ -1111,7 +1123,9 @@ async function boot() {
                                   : FR
                                     ? "Pronta: C programma automatico, oppure la levetta (↑ spinge, ↓ frena)"
                                     : KZ
-                                    ? "Pronta: acceleratore ↑, direzione N per dare slancio, freno X"
+                                    ? KZ && !FR
+                                      ? "Pronta: spingi a sinistra (←) e a destra (→) per dare slancio; per fermarla spingi contro"
+                                      : "Pronta: acceleratore ↑, direzione N per dare slancio, freno X"
                                     : "Pronta: START SB1 (C)"
                                 : "Salita: quando vuoi «vai chiudi»"
                               : "Ferma: vendi i biglietti e chiama la gente";
@@ -2941,7 +2955,7 @@ async function boot() {
     else if (c === "Backspace") toggle("emerg");
     else if (c === "KeyE") toggle("mic");
     else if (c === "KeyC") fsMom(ctl.start);
-    else if (c === "KeyX") {
+    else if (c === "KeyX" && ctl.freno) {
       ctl.freno.t = 0.3;
       audio.click(1);
     } else if (c === "KeyZ") toggle("apri", true);
@@ -2951,6 +2965,9 @@ async function boot() {
     else if (c === "ArrowUp" || c === "ArrowDown") {
       // tenuti premuti: acceleratore / freno (li legge fsApply dai tasti)
       if (c === "ArrowUp" && ctl.acc) ctl.acc.t = 0.15;
+    } else if (ctl.spSx && (c === "ArrowLeft" || c === "ArrowRight")) {
+      // tenuti premuti: spinta a sinistra / a destra (li legge fsApply dai tasti)
+      audio.click(1);
     } else if (c === "ArrowLeft") setPot("velG", 0);
     else return false;
     return true;
@@ -3525,7 +3542,7 @@ async function boot() {
     // lo stesso perche' del quadro: spia di marcia (Free Style, Kamikaze, Frysbee) o blocco dei potenziometri (Crazy Dance)
     blocked: () => {
       const w = FS ? fsWhy() : st.hold ? holdWhy() : "";
-      return { why: w, ids: FS ? ["start", "acc"] : ["potP", "potS"], types: FS ? ["joy"] : [] };
+      return { why: w, ids: FS ? ["start", "acc", "spSx", "spDx"] : ["potP", "potS"], types: FS ? ["joy"] : [] };
     },
   });
   $("#ipmenu").onclick = () => menu(!menuOpen);
@@ -3593,7 +3610,7 @@ async function boot() {
           FR
             ? "Collaudo a vuoto: C fa il programma automatico (consenso, dondolio fino a 180, calo a metà giro, ripresa, fermata man mano)"
             : KZ
-            ? "Giro di prova a vuoto: acceleratore ↑, gira la direzione (N) a ogni ritorno finché passa sopra, poi freno (X). Oppure C: lo fa da solo"
+            ? "Giro di prova a vuoto: spingi a sinistra (←) e a destra (→) a ogni ritorno finché passa sopra; per fermarla spingi contro. Oppure C: lo fa da solo"
             : "Adesso il giro di prova in automatico: START SB1 (C)",
           7,
         );
@@ -3759,7 +3776,7 @@ async function boot() {
         h += FR
           ? `<ul><li>${tickB(ctl.gen.on)} consenso operatore (G)</li><li>${tickB(FF.full)} a vuoto: programma automatico (C) fino ai 180 e alla ripresa dopo il calo</li><li>○ si ferma da solo: a vuoto i maniglioni restano chiusi</li></ul>`
           : KZ
-          ? `<ul><li>${tickB(ctl.gen.on)} consenso operatore (G)</li><li>${tickB(FF.full)} a vuoto: acceleratore (↑), giri la direzione (N) a ogni ritorno finché passa sopra; oppure C fa il giro da solo</li><li>○ fermalo col freno (X) e apri i maniglioni (Z)</li></ul>`
+          ? `<ul><li>${tickB(ctl.gen.on)} consenso operatore (G)</li><li>${tickB(FF.full)} a vuoto: spingi a sinistra (←) e a destra (→) a ogni ritorno finché passa sopra; oppure C fa il giro da solo</li><li>○ fermalo spingendo contro e apri i maniglioni (Z)</li></ul>`
           : `<ul><li>${tickB(ctl.gen.on)} consenso operatore (G)</li><li>${tickB(st.auto)} START SB1 (C) senza gente a bordo</li><li>○ il programma fa tutto da solo, alla fine apre</li></ul>`;
       if (FR && st.auto) h += `<span>${st.step} <i>${st.cnt}°</i></span>`;
       else if (st.auto && st.cnt) h += `<span>${st.step === "360" ? "Giri" : "Dondolii"} <i>${st.cnt}</i></span>`;

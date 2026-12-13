@@ -1331,7 +1331,7 @@ export function buildBoothKM(scene, screen, S0, FL, opt = {}) {
       tog(-0.1, "fun", "IMPIANTO FUN-LED (aste, fari Fun-Led, braccetti)", "FUN-LED", true);
       tog(0.1, "led", "FARI LED", "FARI LED", false);
     }
-    // cassetta bassa: Fun-Led | direzione / freno | marcia | acceleratore
+    // cassetta bassa: Fun-Led | direzione / spinta a sinistra | marcia | spinta a destra
     const KL = (B.low = new THREE.Group());
     KL.position.set(0, 0.07, 0.12); // il piano sotto quasi piatto (come il Crazy Dance)
     KL.rotation.x = -1.3;
@@ -1387,13 +1387,15 @@ export function buildBoothKM(scene, screen, S0, FL, opt = {}) {
       const x = -0.2,
         y = -0.115,
         q = P3(x, y, KL);
-      lbl(0.07, 0.018, "FRENO", x, y + 0.058, { p: KL, fs: 44 });
+      // SPINTA A SINISTRA: bottone rosso; finche' lo tieni premuto il motore spinge il braccio verso sinistra
+      // (niente piu' acceleratore e freno: si dondola, e si ferma, spingendo da una parte e dall'altra)
+      lbl(0.1, 0.018, "◀ SINISTRA", x, y + 0.058, { p: KL, fs: 44 });
       q.add(mesh([cyl(0.036, 0.037, 0.01, 36, 0, 0.006, 0)], M.chrome));
       const k = new THREE.Group(),
         m = bE(0xc01010, 0.08); // bottone rosso
       k.add(mesh([cyl(0.03, 0.03, 0.016, 32, 0, 0.016, 0), xf(new THREE.SphereGeometry(0.03, 24, 8, 0, 6.3, 0, 1.2), 0, 0.022, 0, 0, 0, 0, 1, 0.45, 1)], m));
       q.add(k);
-      reg(q, (ctl.freno = { id: "freno", type: "mom", label: "FRENO (tieni premuto X o ↓)", on: false, knob: k, mat: m }));
+      reg(q, (ctl.spSx = { id: "spSx", type: "mom", label: "SPINTA A SINISTRA (tieni premuto ←)", on: false, knob: k, mat: m }));
     }
     {
       const m = (B.hl2 = bE(0x18c040, 0.05)),
@@ -1405,17 +1407,17 @@ export function buildBoothKM(scene, screen, S0, FL, opt = {}) {
       reg(q, { id: "hl2", type: "lamp", label: "Spia MARCIA" });
     }
     {
-      // ACCELERATORE: bottone rosso, come il freno; finche' lo tieni premuto il motore spinge nella direzione scelta
+      // SPINTA A DESTRA: bottone rosso, come quello di sinistra; finche' lo tieni premuto spinge verso destra
       const x = 0.17,
         y = -0.1,
         q = P3(x, y, KL);
-      lbl(0.11, 0.018, "ACCELERATORE", x, y + 0.058, { p: KL, fs: 44 });
+      lbl(0.1, 0.018, "DESTRA ▶", x, y + 0.058, { p: KL, fs: 44 });
       q.add(mesh([cyl(0.036, 0.037, 0.01, 36, 0, 0.006, 0)], M.chrome));
       const k = new THREE.Group(),
         m = bE(0xc01010, 0.08);
       k.add(mesh([cyl(0.03, 0.03, 0.016, 32, 0, 0.016, 0), xf(new THREE.SphereGeometry(0.03, 24, 8, 0, 6.3, 0, 1.2), 0, 0.022, 0, 0, 0, 0, 1, 0.45, 1)], m));
       q.add(k);
-      reg(q, (ctl.acc = { id: "acc", type: "mom", label: "ACCELERATORE (tieni premuto ↑)", on: false, knob: k, mat: m }));
+      reg(q, (ctl.spDx = { id: "spDx", type: "mom", label: "SPINTA A DESTRA (tieni premuto →)", on: false, knob: k, mat: m }));
       // (velocita' fissa: la vecchia manopola non c'e' piu', resta solo il valore per chi lo legge)
       ctl.velG = { id: "velG", type: "pot", label: "ACCELERATORE", v: 0, max: 10, knob: new THREE.Group() };
     }

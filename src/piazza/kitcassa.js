@@ -154,7 +154,7 @@ export function kitCassa(C, K, iso, CD) {
     }
     takeOver(api);
     if (c.type === "mom") {
-      c.t = c.id === "freno" ? 1.2 : c.id === "acc" ? 0.6 : 0.25;
+      c.t = c.id === "freno" ? 1.2 : c.id === "acc" || c.id === "spSx" || c.id === "spDx" ? 0.6 : 0.25;
       click(api, 1);
       if (!CD) momFS(c, api);
       return;
@@ -211,7 +211,7 @@ export function kitCassa(C, K, iso, CD) {
       api.toast && api.toast("STOP: il programma frena e chiude il giro", 3);
     } else if (c.id === "su" || c.id === "giu") api.toast && api.toast("La pedana la muove il programma", 2);
     else if (c.id === "sgancio") api.toast && api.toast("Lo sgancio delle vetture serve solo in manuale", 2);
-    else if (c.id === "acc" && S.step !== undefined && !S.auto && C.holdStart) api.toast && api.toast("C’è gente che sale o scende", 2.5);
+    else if ((c.id === "acc" || c.id === "spSx" || c.id === "spDx") && S.step !== undefined && !S.auto && C.holdStart) api.toast && api.toast("C’è gente che sale o scende", 2.5);
   }
   function openFS(api) {
     const F = K.F;
@@ -308,8 +308,20 @@ export function kitCassa(C, K, iso, CD) {
         F.giV = ctl.velG.v < 0.15 ? 0 : 0.22 + (ctl.velG.v / 12) * 1.5;
         F.giD = on("dirG") ? -1 : 1;
       }
-      if (ctl.acc) {
-        // Kamikaze: acceleratore e freno a mano
+      if (ctl.spSx) {
+        // Kamikaze: due bottoni rossi, spinta a sinistra e spinta a destra (niente acceleratore, niente freno)
+        const l = (ctl.spSx.t || 0) > 0,
+          r = (ctl.spDx.t || 0) > 0;
+        let acc = l !== r;
+        if (acc && C.holdStart && !S.auto) acc = false;
+        S.acc = acc ? 1 : 0;
+        if (l !== r) S.dir = l ? -1 : 1;
+        S.brake = false;
+        if (S.acc && !S.auto && F.allClosed() && S.power) F.run = 1;
+        ctl.spSx.lit = mains && acc && l;
+        ctl.spDx.lit = mains && acc && r;
+      } else if (ctl.acc) {
+        // Frysbee (quadro suo): acceleratore e freno a mano
         let acc = (ctl.acc.t || 0) > 0;
         if (acc && C.holdStart && !S.auto) acc = false;
         S.acc = acc ? 1 : 0;
