@@ -29,7 +29,6 @@ export const KMHELP =
     ["5 6 7 8 9 0", "a bordo, drone, pedana, sotto, pubblico, gruppo"],
     ["G", "consenso operatore"],
     ["← / → (tieni premuto)", "spinta a sinistra / a destra"],
-    ["N", "direzione"],
     ["C", "giro automatico (programma)"],
     ["Z", "apertura maniglioni"],
     ["K", "fari LED"],

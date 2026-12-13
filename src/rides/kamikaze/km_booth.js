@@ -1331,7 +1331,7 @@ export function buildBoothKM(scene, screen, S0, FL, opt = {}) {
       tog(-0.1, "fun", "IMPIANTO FUN-LED (aste, fari Fun-Led, braccetti)", "FUN-LED", true);
       tog(0.1, "led", "FARI LED", "FARI LED", false);
     }
-    // cassetta bassa: Fun-Led | direzione / spinta a sinistra | marcia | spinta a destra
+    // cassetta bassa: Fun-Led | spinta a sinistra | marcia | spinta a destra
     const KL = (B.low = new THREE.Group());
     KL.position.set(0, 0.07, 0.12); // il piano sotto quasi piatto (come il Crazy Dance)
     KL.rotation.x = -1.3;
@@ -1370,19 +1370,8 @@ export function buildBoothKM(scene, screen, S0, FL, opt = {}) {
       B.flMesh = m;
       lbl(0.12, 0.016, "FUN-LED", -0.13, -0.035, { fs: 40, p: KL });
     }
-    {
-      const x = 0.19,
-        y = 0.075,
-        q = P3(x, y, KL);
-      lbl(0.09, 0.02, "DIREZIONE", x, y + 0.062, { p: KL, fs: 44 });
-      lbl(0.026, 0.016, "◀", x - 0.045, y + 0.034, { p: KL, fs: 60 });
-      lbl(0.026, 0.016, "▶", x + 0.045, y + 0.034, { p: KL, fs: 60 });
-      q.add(mesh([cyl(0.03, 0.032, 0.014, 32, 0, 0.007, 0)], M.chrome));
-      const k = new THREE.Group();
-      k.add(mesh([cyl(0.026, 0.026, 0.016, 28, 0, 0.012, 0), rbox(0.016, 0.02, 0.06, 0.003, 0, 0.028, 0)], M.black), mesh([box(0.004, 0.001, 0.02, 0, 0.039, -0.018)], M.sheetWhite, false));
-      q.add(k);
-      reg(q, (ctl.dirG = { id: "dirG", type: "sel", label: "DIREZIONE (D)", on: false, knob: k, anim: 0 }));
-    }
+    // (la manopola DIREZIONE e' stata tolta, 2026-12-13: il lato della spinta lo danno i due bottoni rossi)
+    if (!ctl.dirG) ctl.dirG = { id: "dirG", type: "sel", label: "DIREZIONE", on: false }; // non sul quadro: per chi lo legge
     {
       const x = -0.2,
         y = -0.115,

@@ -2961,7 +2961,7 @@ async function boot() {
     } else if (c === "KeyZ") toggle("apri", true);
     else if (c === "KeyK") toggle("led");
     else if (c === "KeyB") setOper(!crowd.oper.on);
-    else if (c === "KeyN") toggle("dirG");
+    else if (c === "KeyN" && !ctl.spSx) toggle("dirG"); // Kamikaze: niente manopola della direzione
     else if (c === "ArrowUp" || c === "ArrowDown") {
       // tenuti premuti: acceleratore / freno (li legge fsApply dai tasti)
       if (c === "ArrowUp" && ctl.acc) ctl.acc.t = 0.15;
