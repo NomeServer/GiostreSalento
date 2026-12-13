@@ -419,21 +419,10 @@ export function buildEnv(scene, WD = 0) {
     q.fillText(txt, w / 2, h * 0.5);
   };
   addPanel(13, 4.2, 8, 3.6, 46, Math.PI, facade("#2a7fe0", "#f2a320", "LUNA PARK"));
-  addPanel(9, 2.4, -12, 2.6, 38, 2.7, facade("#7a1fc0", "#e0308a", "AUTOSCONTRO"));
-  addPanel(8, 2.2, 28, 2.4, 34, -2.4, facade("#0b8a7a", "#1fd0c0", "TIRO A SEGNO"));
-  addPanel(7, 2, 34, 2.2, 14, -1.6, facade("#c02020", "#f08020", "ZUCCHERO FILATO"));
-  addPanel(8, 2.4, -34, 2.6, 26, 2.0, facade("#1830b0", "#20a0f0", "PESCA"));
-  g.add(
-    mesh(
-      [
-        box(14, 5.4, 5, 8, 2.7, 48.7),
-        box(10, 3.6, 5, -13, 1.8, 41),
-        box(8.5, 3.4, 4, 30, 1.7, 36),
-        box(8.5, 3.4, 4, -36, 1.7, 27.5),
-      ],
-      M.black,
-    ),
-  );
+  // finte attrazioni tolte (tappa 1 del sistema piazza, 2026-12-12): pannelli AUTOSCONTRO, TIRO A SEGNO,
+  // ZUCCHERO FILATO, PESCA e tre dei quattro blocchi neri dietro. Resta LUNA PARK, l'insegna del posto, col suo
+  // blocco nero dietro (14 x 5,4 m): e' il supporto dell'insegna, senza galleggerebbe a 1,5 m da terra.
+  g.add(mesh([box(14, 5.4, 5, 8, 2.7, 48.7)], M.black));
   // ruota panoramica e catenarie di lampadine: tolte dal piazzale (richiesta)
 
   // ---- scena proxy per riflessi ----

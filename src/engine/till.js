@@ -192,6 +192,20 @@ export function buildTill({ toast, audio, cfg, save, onSell, onRefuse, closed, o
     box.classList.add("show");
     draw();
   };
+  // bottone della posa: se la pochette va a casa (non c'e' la cassaforte) si dice quanto, e cosa resta indietro:
+  // il cassetto sotto il fondo (domani manca il resto) e gli operai non ancora pagati. Informa, non blocca.
+  T.posaInfo = null;
+  function posaLabel() {
+    const I = T.posaInfo && T.posaInfo();
+    if (!I || !I.casa) return "Posa la pochette";
+    if (D.pouch < 0.005) return "Posa la pochette (è vuota)";
+    let t = `Posa la pochette: ${eu(D.pouch)} a casa`;
+    const c = inBox();
+    if (c < 0.5) t += " — cassetto vuoto, domani non potrai dare il resto";
+    else if (c < D.start - 0.001) t += ` — nel cassetto ${eu(c)} su ${eu(D.start)} di fondo, domani il resto potrebbe mancare`;
+    if (I.operai > 0) t += I.operai > 1 ? ` — ${I.operai} operai da pagare` : " — 1 operaio da pagare";
+    return t;
+  }
   const note = (d, k) =>
     `<span class="n ${d >= 5 ? "b" : "c"}${String(d).replace(".", "")}">${d >= 1 ? d : "50c"}</span>${k > 1 ? `<em>×${k}</em>` : ""}`;
   function draw() {
@@ -263,7 +277,7 @@ export function buildTill({ toast, audio, cfg, save, onSell, onRefuse, closed, o
         close();
       };
     } else {
-      box.innerHTML = `<h2>Cassonetto</h2><div class="den">${DEN.map((d) => `<div>${note(d, 0)}<small>${D.cash[d]}</small></div>`).join("")}</div><table><tr><td>Nel cassonetto</td><td>${eu(inBox())}</td></tr><tr><td>Fondo cassa</td><td>${eu(D.start)}</td></tr><tr><td>Messi da parte</td><td>${eu(D.safe)}</td></tr><tr><td>Nella pochette</td><td>${eu(D.pouch)}</td></tr><tr><td>Portati via</td><td>${eu(D.home)}</td></tr><tr><td>Pagati agli operai</td><td>${eu(D.paid)}</td></tr><tr><td>Incasso</td><td><b>${eu(T.total())}</b></td></tr><tr><td>Biglietti venduti</td><td>${D.sold}</td></tr><tr><td>Ritirati dall’operaio</td><td>${T.collected}</td></tr><tr><td>Prezzo di un giro</td><td><button id="p0">−</button> ${eu(D.price)} <button id="p1">+</button></td></tr></table><div class="act"><button id="t4">Incasso nella pochette (lascia il fondo)</button><button id="t5">Tutto nella pochette</button><button id="t6" class="${T.pouchHeld ? "on" : ""}">${T.pouchHeld ? "Posa la pochette" : "Prendi la pochette"}</button><button id="t0">Metti da parte le banconote da 20 e 50</button><button id="t1" class="${D.auto ? "on" : ""}">${D.auto ? "Manda via il cassiere (I)" : "Chiama un cassiere (I)"}</button>${T.oper ? `<button id="t8" class="${T.oper.on() ? "on" : ""}">${T.oper.on() ? "Manda via l’operatore al quadro (B)" : "Chiama un operatore al quadro (B)"}</button>` : ""}<button id="t7">Operai: chiama e paga (F2)</button><button id="t3">Azzera la giornata</button><button id="t2" class="go">Chiudi (Esc)</button></div>`;
+      box.innerHTML = `<h2>Cassonetto</h2><div class="den">${DEN.map((d) => `<div>${note(d, 0)}<small>${D.cash[d]}</small></div>`).join("")}</div><table><tr><td>Nel cassonetto</td><td>${eu(inBox())}</td></tr><tr><td>Fondo cassa</td><td>${eu(D.start)}</td></tr><tr><td>Messi da parte</td><td>${eu(D.safe)}</td></tr><tr><td>Nella pochette</td><td>${eu(D.pouch)}</td></tr><tr><td>Portati a casa</td><td>${eu(D.home)}</td></tr><tr><td>Pagati agli operai</td><td>${eu(D.paid)}</td></tr><tr><td>Incasso</td><td><b>${eu(T.total())}</b></td></tr><tr><td>Biglietti venduti</td><td>${D.sold}</td></tr><tr><td>Ritirati dall’operaio</td><td>${T.collected}</td></tr><tr><td>Prezzo di un giro</td><td><button id="p0">−</button> ${eu(D.price)} <button id="p1">+</button></td></tr></table><div class="act"><button id="t4">Incasso nella pochette (lascia il fondo)</button><button id="t5">Tutto nella pochette</button><button id="t6" class="${T.pouchHeld ? "on" : ""}">${T.pouchHeld ? posaLabel() : "Prendi la pochette"}</button><button id="t0">Metti da parte le banconote da 20 e 50</button><button id="t1" class="${D.auto ? "on" : ""}">${D.auto ? "Manda via il cassiere (I)" : "Chiama un cassiere (I)"}</button>${T.oper ? `<button id="t8" class="${T.oper.on() ? "on" : ""}">${T.oper.on() ? "Manda via l’operatore al quadro (B)" : "Chiama un operatore al quadro (B)"}</button>` : ""}<button id="t7">Operai: chiama e paga (F2)</button><button id="t3">Azzera la giornata</button><button id="t2" class="go">Chiudi (Esc)</button></div>`;
       if ($("#t8"))
         $("#t8").onclick = () => {
           T.oper.set(!T.oper.on());

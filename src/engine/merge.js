@@ -41,39 +41,100 @@ function same(o, s) {
     s[9] === c.z
   );
 }
-const attrSig = (g) =>
+export const attrSig = (g) =>
   Object.keys(g.attributes)
     .filter((k) => k !== "aObj")
     .sort()
     .map((k) => k + g.attributes[k].itemSize + (g.attributes[k].normalized ? "n" : "") + g.attributes[k].array.constructor.name)
     .join(",") + (g.index ? "|i" : "|n");
 
+// pezzo che si puo' unire (criterio comune: anche freeze.js lo usa per il guscio delle giostre montate)
+export const mergeable = (o) =>
+  o.isMesh &&
+  !o.isInstancedMesh &&
+  !o.isSkinnedMesh &&
+  !o.isBatchedMesh &&
+  !o.userData.isMerge &&
+  !o.userData.merged &&
+  !o.userData.noMerge &&
+  o.visible &&
+  o.layers.mask !== 0 &&
+  o.parent &&
+  o.material &&
+  !Array.isArray(o.material) &&
+  !o.material.transparent &&
+  !o.material.userData.objSpace &&
+  o.onBeforeRender === OBR &&
+  o.geometry &&
+  o.geometry.isBufferGeometry &&
+  o.geometry.attributes.position &&
+  !o.geometry.groups.length &&
+  !(o.geometry.morphAttributes && Object.keys(o.geometry.morphAttributes).length);
+// la mesh unita di una lista di pezzi con lo stesso materiale; rel(o) = matrice del pezzo nello spazio di chi la terra'
+// (qui il genitore comune; in freeze.js il corpo rigido). Non la aggiunge alla scena.
+export function mergeMesh(list, rel) {
+  const mat = list[0].material,
+    gs = [];
+  for (const o of list) {
+    const M = rel(o),
+      src = o.geometry,
+      g = src.clone();
+    // lo "sporco" dei metalli si calcola sulle coordinate proprie del pezzo: si conservano quelle originali
+    if (mat.userData.macro) g.setAttribute("aObj", (src.attributes.aObj || src.attributes.position).clone());
+    else if (g.attributes.aObj) g.deleteAttribute("aObj");
+    g.applyMatrix4(M);
+    // pezzo specchiato (scala negativa): three gira le facce in base all'oggetto, che nell'unione non e' piu' specchiato
+    if (M.determinant() < 0) flip(g);
+    for (const k of Object.keys(g.attributes)) if (!(k in src.attributes) && k !== "aObj") g.deleteAttribute(k);
+    gs.push(g);
+  }
+  const geo = mergeGeometries(gs, false);
+  gs.forEach((g) => g.dispose());
+  if (!geo) return null;
+  geo.computeBoundingSphere();
+  geo.computeBoundingBox();
+  const m = new THREE.Mesh(geo, mat),
+    o0 = list[0];
+  m.castShadow = o0.castShadow;
+  m.receiveShadow = o0.receiveShadow;
+  m.layers.mask = o0.layers.mask;
+  m.renderOrder = o0.renderOrder;
+  m.frustumCulled = o0.frustumCulled;
+  m.userData.isMerge = 1;
+  m.userData.noMerge = 1;
+  m.name = "unione";
+  return m;
+}
+function flip(g) {
+  if (g.index) {
+    const a = g.index.array;
+    for (let i = 0; i + 2 < a.length; i += 3) {
+      const t = a[i + 1];
+      a[i + 1] = a[i + 2];
+      a[i + 2] = t;
+    }
+    return;
+  }
+  for (const k of Object.keys(g.attributes)) {
+    const A = g.attributes[k],
+      n = A.itemSize,
+      a = A.array;
+    for (let v = 0; v + 2 < A.count; v += 3)
+      for (let j = 0; j < n; j++) {
+        const i1 = (v + 1) * n + j,
+          i2 = (v + 2) * n + j,
+          t = a[i1];
+        a[i1] = a[i2];
+        a[i2] = t;
+      }
+  }
+}
+
 export function buildMerger(opts) {
   const groups = new Set(),
     cand = new WeakMap();
   let t = 0;
-  const ok = (o) =>
-    o.isMesh &&
-    !o.isInstancedMesh &&
-    !o.isSkinnedMesh &&
-    !o.isBatchedMesh &&
-    !o.userData.isMerge &&
-    !o.userData.merged &&
-    !o.userData.noMerge &&
-    o.visible &&
-    o.layers.mask !== 0 &&
-    o.parent &&
-    o.material &&
-    !Array.isArray(o.material) &&
-    !o.material.transparent &&
-    !o.material.userData.objSpace &&
-    o.onBeforeRender === OBR &&
-    o.geometry &&
-    o.geometry.isBufferGeometry &&
-    o.geometry.attributes.position &&
-    !o.geometry.groups.length &&
-    !(o.geometry.morphAttributes && Object.keys(o.geometry.morphAttributes).length) &&
-    !(opts.skip && opts.skip(o));
+  const ok = (o) => mergeable(o) && !(opts.skip && opts.skip(o));
   function changed(it) {
     const o = it.o;
     return (
@@ -106,33 +167,11 @@ export function buildMerger(opts) {
   function merge(list) {
     const par = list[0].parent,
       mat = list[0].material,
-      gs = [];
-    for (const o of list) {
-      o.updateMatrix();
-      const src = o.geometry,
-        g = src.clone();
-      // lo "sporco" dei metalli si calcola sulle coordinate proprie del pezzo: si conservano quelle originali
-      if (mat.userData.macro) g.setAttribute("aObj", (src.attributes.aObj || src.attributes.position).clone());
-      else if (g.attributes.aObj) g.deleteAttribute("aObj");
-      g.applyMatrix4(o.matrix);
-      for (const k of Object.keys(g.attributes)) if (!(k in src.attributes) && k !== "aObj") g.deleteAttribute(k);
-      gs.push(g);
-    }
-    const geo = mergeGeometries(gs, false);
-    gs.forEach((g) => g.dispose());
-    if (!geo) return false;
-    geo.computeBoundingSphere();
-    geo.computeBoundingBox();
-    const m = new THREE.Mesh(geo, mat),
-      o0 = list[0];
-    m.castShadow = o0.castShadow;
-    m.receiveShadow = o0.receiveShadow;
-    m.layers.mask = o0.layers.mask;
-    m.renderOrder = o0.renderOrder;
-    m.frustumCulled = o0.frustumCulled;
-    m.userData.isMerge = 1;
-    m.userData.noMerge = 1;
-    m.name = "unione";
+      m = mergeMesh(list, (o) => {
+        o.updateMatrix();
+        return o.matrix;
+      });
+    if (!m) return false;
     par.add(m);
     const g = { mesh: m, items: [] };
     for (const o of list) {

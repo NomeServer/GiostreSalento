@@ -43,7 +43,7 @@ import { buildVoice, PHRASES, promoPrice } from "./voice.js";
 import { buildTill } from "./till.js";
 import { SITE, has } from "./site.js";
 import { RIDES } from "./rides.js";
-import { caricaViaggio, controllaViaggio, rifaiControllo } from "./viaggio_load.js";
+import { caricaViaggio, rifaiControllo } from "./viaggio_load.js";
 import { buildTouch } from "./touch.js";
 import { buildMini } from "./minipanel.js";
 
@@ -217,6 +217,46 @@ async function boot() {
     const SH_MS = [0, 66, 250],
       SH_UP = [21, 46],
       SH_DN = [19, 44];
+    const SHB = 1 << FREEZE.SHADOW_L;
+    // PORTATA UTILE delle ombre dei faretti: la telecamera d'ombra si ferma dove la luce del faretto scende sotto SH_EMIN
+    // (stessa caduta dello shader: I * (1-(d/D)^4)^2 / d^decay, con I = la piu' alta vista finora, il programma luci la fa
+    // salire e scendere). Esatto per costruzione: chi fa ombra sta fra il faretto e chi la riceve, quindi un oggetto oltre
+    // la portata oscura solo superfici oltre la portata, dove la luce non si vede gia' piu'. Toglie dalle passate d'ombra
+    // cio' che sta lontano (le giostre dei compagni ai margini). Il valore di SH_EMIN viene dalle foto (ombre_portata.mjs).
+    const SH_EMIN = { v: 0.15 };
+    const shRange = (l) => {
+      const u = l.userData,
+        I = (u._shI = Math.max(u._shI || 0, l.intensity)),
+        D = l.distance,
+        k = l.decay,
+        E = (d) => (I * (D > 0 ? Math.max(0, 1 - (d / D) ** 4) ** 2 : 1)) / Math.max(d ** k, 0.01);
+      let a = 0.5,
+        b = D > 0 ? D : 500;
+      if (E(b) >= SH_EMIN.v) return b;
+      for (let i = 0; i < 24; i++) {
+        const m = (a + b) / 2;
+        if (E(m) >= SH_EMIN.v) a = m;
+        else b = m;
+      }
+      return b;
+    };
+    const shRangeOn = (l) => {
+      const s = l.shadow;
+      if (s.userData_range) return;
+      s.userData_range = true;
+      const um = s.updateMatrices;
+      s.updateMatrices = function (light) {
+        um.call(this, light);
+        if (SH_EMIN.v <= 0) return;
+        const c = this.camera,
+          R = Math.max(c.near + 1, shRange(light));
+        if (R < c.far) {
+          c.far = R;
+          c.updateProjectionMatrix();
+          THREE.LightShadow.prototype.updateMatrices.call(this, light);
+        }
+      };
+    };
     const shLod = (l) => {
       const s = l.shadow,
         u = l.userData,
@@ -237,7 +277,10 @@ async function boot() {
       }
       u._shOn = true;
     };
-    const budget = (cam) => {
+    // quiet: il disegno non fa ombre (es. il mini quadro: shadowMap spenta): si scelgono le luci come sempre (il numero
+    // resta fisso, i programmi non cambiano) ma non si programma nessun aggiornamento d'ombra, che resterebbe in sospeso
+    // e lo farebbe il disegno principale (regola: il render del mini quadro e' ermetico)
+    const budget = (cam, quiet = false) => {
       if (scanT < 0 || !all.length) {
         scanT = -1;
         padLights();
@@ -275,7 +318,10 @@ async function boot() {
           } else if (t === "SpotLight" && l.castShadow) {
             if (sh > 0) {
               sh--;
-              shLod(l);
+              // i gusci d'ombra delle giostre montate (freeze.js) stanno su uno strato che vedono solo i faretti
+              if (!(l.shadow.camera.layers.mask & SHB)) l.shadow.camera.layers.enable(FREEZE.SHADOW_L);
+              shRangeOn(l);
+              if (!quiet) shLod(l);
             } else {
               l.castShadow = false;
               l.userData._shOn = false;
@@ -291,11 +337,13 @@ async function boot() {
       offL.length = noSh.length = 0;
     };
     renderer.lightBudget = (cam) => budget(cam);
+    renderer.shEmin = SH_EMIN; // per le prove (ombre_portata.mjs): 0 = portata intera
     renderer.lightUnbudget = unbudget;
     const r0 = renderer.render.bind(renderer);
     renderer.render = (sc, cam) => {
       if (sc !== scene) return r0(sc, cam);
-      budget(cam);
+      const sm = renderer.shadowMap;
+      budget(cam, !sm.enabled || (!sm.autoUpdate && !sm.needsUpdate));
       padLights();
       sanL();
       try {
@@ -478,6 +526,7 @@ async function boot() {
       }
     }
     mplay();
+    audio.braniPronti = true; // per le prove (tools/touch/brani.mjs): caricamento dei brani finito
     // niente canzoni (cartella musica/ vuota o assente, come sul sito pubblicato, e nessun brano mio): lo si dice una volta sola
     if (!audio.user.length && !store.getItem("musicaAvviso2")) {
       store.setItem("musicaAvviso2", 1);
@@ -1344,7 +1393,7 @@ async function boot() {
       else {
         const v = till.toHome();
         audio.cash();
-        toast(v ? `Portati via ${v.toFixed(2).replace(".", ",")} €` : "La pochette è vuota", 3.5);
+        toast(v ? `${euro(v)} portati a casa` : "La pochette è vuota", 3.5);
       }
     } else if (id === "mm") {
       booth.mmMode ^= 1;
@@ -1392,18 +1441,28 @@ async function boot() {
   pouchCam.scale.setScalar(0.55);
   pouchCam.visible = false;
   camera.add(pouchCam);
+  // dove finisce la pochette: il Free Style ha la cassaforte sul rimorchio (F.safe, freestyle.js); Crazy Dance,
+  // Kamikaze e Frysbee versano quando la posi in cassa (la BMW non c'e' piu'). Due flussi voluti: vedi DIVERGENZE.md
+  const SAFE = RC.id === "freestyle";
+  const euro = (x) => x.toFixed(2).replace(".", ",") + " €";
   function holdPouch(v) {
     till.pouchHeld = v;
     booth.pouch.visible = !v;
     audio.click(0.5);
-    toast(
-      v
-        ? `Pochette in mano (${till.data.pouch.toFixed(2).replace(".", ",")} €): portala ${FS ? "alla cassaforte sul rimorchio" : "nella BMW dietro alla giostra"} o paga l’operaio`
-        : "Pochette posata in cassa",
-      3.5,
-    );
+    if (v)
+      toast(
+        `Pochette in mano (${euro(till.data.pouch)}): ${SAFE ? "portala alla cassaforte sul rimorchio" : "quando la posi in cassa i soldi vanno a casa"}, o paga gli operai`,
+        3.5,
+      );
+    else if (!SAFE) {
+      const x = till.toHome();
+      if (x) audio.cash();
+      toast(x ? `${euro(x)} portati a casa (cassonetto: «Portati a casa»)` : "Pochette posata in cassa (era vuota)", 3.5);
+    } else toast("Pochette posata in cassa", 3.5);
   }
   till.onPouch = holdPouch;
+  // per l'etichetta del bottone "Posa la pochette" (till.js): versa a casa? quanti operai non hai ancora pagato?
+  till.posaInfo = () => ({ casa: !SAFE, operai: (crowd.workers || []).filter((w) => !(w.paid > 0)).length });
   function workerNear() {
     if (demo || SITE.on) return false;
     if (CAM.mode !== "io" || inBooth()) return false;
@@ -2490,7 +2549,9 @@ async function boot() {
   }
   function myCarStep() {
     if (SITE.on && MYCAR.spot) MYCAR.spot = null;
-    const free = !(J && J.on);
+    // la BMW parcheggiata dietro alla giostra e' tolta (tappa 1 del sistema piazza, 2026-12-12): la pochette si
+    // posa in cassa e va dritta in "portati a casa" (holdPouch). Qui sotto non si costruisce piu' niente.
+    const free = false;
     if (!free || !mySpot()) {
       if (MYCAR.T) MYCAR.T.g.visible = false;
       if (MYCAR.col) MYCAR.col.off = true;
@@ -3155,28 +3216,9 @@ async function boot() {
     $("#menu").classList.toggle("show", v);
     $("#stat").classList.toggle("on", !v);
     $("#gores").style.display = !(J && J.on) && (asm.on || asm.canResume()) ? "inline-block" : "none";
-    // viaggio anche in single player: "Nuovo viaggio dal deposito" sempre, "Riprendi il viaggio" se c'e' un salvataggio
-    $("#gotrr").style.display = (J && J.on) || jSaved() ? "" : "none";
-    $("#gotr").style.display = "";
-    for (const e of document.querySelectorAll(".travhelp")) e.style.display = "";
-    $("#gotrr").textContent = J && J.on ? "Continua" : "Riprendi il viaggio";
-    $("#gotr").textContent = "Nuovo viaggio dal deposito";
-    for (const b of [$("#gotr"), $("#gotrr")]) b.classList.remove("nd"), (b.title = "");
-    // controllo anticipato: se il viaggio non c'e' (niente origine, mappe che non rispondono, versione diversa)
-    // i bottoni lo dicono gia' dal menu; premendoli si riprova
-    if (v && !(J && J.on)) {
-      const segna = (e) => {
-        if (!e || !menuOpen) return;
-        for (const b of [$("#gotr"), $("#gotrr")]) b.classList.add("nd"), (b.title = e);
-        $("#gotr").textContent = "Viaggio non disponibile";
-        if (!(J && J.on)) $("#gotrr").textContent = "Viaggio non disponibile";
-      };
-      segna(controllaViaggio(segna));
-    }
-    if (J && J.on) {
-      J.close();
-      $("#gotrr").onclick = () => menu(false);
-    } else $("#gotrr").onclick = () => travel(true);
+    // il viaggio e' scollegato dal menu (tappa 1 del sistema piazza, 2026-12-12): niente bottoni, niente controllo
+    // anticipato delle mappe. travel() resta solo per i percorsi del gioco in due (fuori da questa tappa).
+    if (J && J.on) J.close();
     $("#gores").textContent = asm.on
       ? asm.mode === "smonta"
         ? "Torna allo smontaggio"
@@ -3203,6 +3245,8 @@ async function boot() {
   };
   $("#goasm").onclick = () => goAsm("monta");
   $("#godis").onclick = () => goAsm("smonta");
+  // "Avvia piazza": la porta del piazzale (partita da solo); dentro, montaggio, smontaggio e apertura
+  $("#gopz").onclick = () => $("#menu").classList.add("inpz");
   $("#gores").onclick = () => {
     menu(false);
     if (asm.on || (J && J.on)) return;
@@ -3389,8 +3433,6 @@ async function boot() {
   $("#ipop").onclick = () => {
     if (!demo && !menuOpen) payWorker();
   };
-  $("#gotr").onclick = () => travel(false, "deposito");
-  $("#gotrr").onclick = () => travel(true);
   $("#go").onclick = () => {
     MODE = "spento";
     if (J && J.on) {
