@@ -1654,27 +1654,29 @@ export function buildAssembly(scene, { S, ride, booth, crowd, audio, me, put, to
     const r = P.corsia.raccordo,
       f = P.corsia.fascia,
       xr = (r.x0 + r.x1) / 2,
-      zf = (f.z0 + f.z1) / 2;
-    return [
-      [WX0, 33.2],
-      [WX0 - 3.3, 35.5],
-      [xr + 2.5, 33.5],
-      [xr, 28],
-      [xr, 12],
-      [xr - 1, zf + 5],
-      [xr - 5, zf + 1],
-      [xr - 12, zf],
-      [P.lotto.x0 - 8, zf],
-    ];
+      zf = (f.z0 + f.z1) / 2,
+      // la fascia puo' stare sotto (verso -z, com'era) o sopra la mia folla se nella riunione ho spostato la giostra
+      sg = zf < 28 ? 1 : -1,
+      pts = [
+        [WX0, 33.2],
+        [WX0 - 3.3, 35.5],
+        [xr + 2.5, 33.5],
+        [xr, sg > 0 ? 28 : 39],
+      ];
+    if (sg * (pts[3][1] - (zf + 12 * sg)) > 0) pts.push([xr, zf + 12 * sg]);
+    pts.push([xr - 1, zf + 5 * sg], [xr - 5, zf + 1 * sg], [xr - 12, zf], [P.lotto.x0 - 8, zf]);
+    return pts;
   }
   // l'arrivo e' l'uscita al contrario (in retromarcia): il rimorchio sul percorso, il trattore 4,9 m piu' avanti
   let arrP = null;
   function arriveP(k) {
+    const key = A.piazzale.lotto.x0 + "," + A.piazzale.corsia.fascia.z0;
+    if (arrP && arrP.key !== key) arrP = null;
     if (!arrP) {
       const pts = [[WX0, WZ0], [WX0, WZ0 + 4.9], ...biancoVia(A.piazzale)],
         L = [0];
       for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-      arrP = { pts, L };
+      arrP = { pts, L, key };
     }
     const at = (s) => {
       const { pts, L } = arrP;

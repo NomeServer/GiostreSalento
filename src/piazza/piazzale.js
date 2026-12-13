@@ -18,16 +18,33 @@ import { DISTANZE, layout, fits } from "./riunione.js";
 
 // Il terreno della piazza (metri, coordinate del mondo): 250 x 250 m, deciso (2026-12-13), la mia giostra al centro.
 // verif.mjs controlla che ogni combinazione ammessa ci stia (tools/piazza/piazzale_check.mjs).
-export const LOTTO = { x0: -125, x1: 125, z0: -125, z1: 125 };
-// La corsia dei camion: dall'INGRESSO nel muro di sinistra (x = LOTTO.x0) verso la mia giostra, fascia z0..z1, fino a
-// xFine; poi il RACCORDO che sale fino alla mia folla (da li' passa il rimorchio bianco del Crazy). Vedi NOTE_PIAZZA.md.
-export const CORSIA = {
-  fascia: { z0: -5, z1: 5, xFine: -12 },
-  raccordo: { x0: -25, x1: -15, z0: -5, z1: 16 },
-};
-export const corsiaRett = (lotto = LOTTO) => [
-  { x0: lotto.x0 - 1, x1: CORSIA.fascia.xFine, z0: CORSIA.fascia.z0, z1: CORSIA.fascia.z1 },
-  { ...CORSIA.raccordo },
+export const LOTTO0 = { x0: -125, x1: 125, z0: -125, z1: 125 }; // il terreno nelle sue coordinate (centro = 0)
+/* La corsia dei camion: dall'INGRESSO nel muro di sinistra (x = x0 del terreno, fascia larga 10 m, fissa a meta' del
+   muro) verso la mia giostra, fino a 12 m alla sua sinistra; poi il RACCORDO, 10 m alla sua sinistra, che va dalla
+   fascia fino alla mia folla (da li' passa il rimorchio bianco del Crazy). Vedi NOTE_PIAZZA.md.
+   Nella riunione la mia giostra si puo' spostare (non girare): la fascia resta all'ingresso, il raccordo la segue.
+   corsiaPer(fz, me): fz = z del centro della fascia, me = dove sta la mia giostra, nelle stesse coordinate. */
+export const corsiaPer = (fz, me) => ({
+  fascia: { z0: fz - 5, z1: fz + 5, xFine: me.x - 12 },
+  raccordo: { x0: me.x - 25, x1: me.x - 15, z0: Math.min(fz - 5, me.z - 5), z1: Math.max(fz + 5, me.z + 16) },
+});
+/* Nel gioco la MIA giostra sta all'origine (il suo montaggio e' costruito li'): se nella riunione l'ho spostata di m
+   sul terreno, e' il terreno a spostarsi di -m. LOTTO e CORSIA sono quelli del mondo, aggiornati sul posto da
+   spostaMondo (chi li usa tiene lo stesso oggetto). */
+export const LOTTO = { ...LOTTO0 };
+export const CORSIA = corsiaPer(0, { x: 0, z: 0 });
+export const SPOSTA = { x: 0, z: 0 }; // dove sta la mia giostra sul terreno (coordinate del terreno)
+export function spostaMondo(m) {
+  SPOSTA.x = m.x;
+  SPOSTA.z = m.z;
+  Object.assign(LOTTO, { x0: LOTTO0.x0 - m.x, x1: LOTTO0.x1 - m.x, z0: LOTTO0.z0 - m.z, z1: LOTTO0.z1 - m.z });
+  const c = corsiaPer(-m.z, { x: 0, z: 0 });
+  Object.assign(CORSIA.fascia, c.fascia);
+  Object.assign(CORSIA.raccordo, c.raccordo);
+}
+export const corsiaRett = (lotto = LOTTO, corsia = CORSIA) => [
+  { x0: lotto.x0 - 1, x1: corsia.fascia.xFine, z0: corsia.fascia.z0, z1: corsia.fascia.z1 },
+  { ...corsia.raccordo },
 ];
 // angolo di partenza della ricerca ad anelli (riunione.layout c.a0): scelto con piazzale_dim.mjs
 export const A0 = 0;
@@ -47,7 +64,7 @@ export const haMisure = (id) => !!(MISURE[id] && MISURE[id].cantiere && MISURE[i
 const B_CANT = 1,
   B_FOLLA = 2,
   B_CORSIA = 4;
-export function mondo(myId, lotto = LOTTO) {
+export function mondo(myId, lotto = LOTTO, me = { x: 0, z: 0 }, corsia = CORSIA) {
   const X0 = Math.floor(lotto.x0) - 2,
     Z0 = Math.floor(lotto.z0) - 2,
     NX = Math.ceil(lotto.x1) - X0 + 4,
@@ -59,14 +76,14 @@ export function mondo(myId, lotto = LOTTO) {
     return i < 0 || j < 0 || i >= NX || j >= NZ ? -1 : j * NX + i;
   };
   for (const [x, z] of celle(myId, "cantiere")) {
-    const c = at(x, z);
+    const c = at(x + me.x, z + me.z);
     if (c >= 0) g[c] |= B_CANT;
   }
   for (const [x, z] of celle(myId, "folla")) {
-    const c = at(x, z);
+    const c = at(x + me.x, z + me.z);
     if (c >= 0) g[c] |= B_FOLLA;
   }
-  for (const r of corsiaRett(lotto))
+  for (const r of corsiaRett(lotto, corsia))
     for (let z = Math.floor(r.z0); z < r.z1; z++)
       for (let x = Math.floor(Math.max(r.x0, X0)); x < r.x1; x++) {
         const c = at(x + 0.5, z + 0.5);
@@ -86,11 +103,20 @@ function* rett(o, cx, cz, hw, hd, m) {
   for (let lz = cz - hd - m + 0.5; lz <= cz + hd + m; lz += 1) for (let lx = cx - hw - m + 0.5; lx <= cx + hw + m; lx += 1) yield aMondo(o, lx, lz);
 }
 /* Il "c'e' posto?" del piazzale per la riunione. Ritorna l'oggetto spazio { ok(o, largo), perche(o) }. */
-export function spazio(myId, lotto = LOTTO) {
-  const W = mondo(myId, lotto),
+export function spazio(myId, lotto = LOTTO, me = { x: 0, z: 0 }, corsia = CORSIA) {
+  const W = mondo(myId, lotto, me, corsia),
     m = DISTANZE.perParte;
+  // la mia giostra (spostata nella riunione): il suo cantiere, la sua folla, il suo ingombro e il raccordo della corsia
+  // dentro i muri
+  const mio = (o) => {
+    const r = corsiaRett(lotto, corsia)[1];
+    if (r.x0 < lotto.x0 + 1 || r.z0 < lotto.z0 + 1 || r.z1 > lotto.z1 - 1) return "bordi";
+    for (const [x, z] of rett(o, 0, 0, o.hw, o.hd, 1)) if (!dentro(lotto, x, z)) return "bordi";
+    for (const k of ["cantiere", "folla"]) for (const [x, z] of celle(o.k, k)) if (!dentro(lotto, x + o.x, z + o.z)) return "bordi";
+    return "";
+  };
   const motivo = (o, largo) => {
-    if (o.me) return "";
+    if (o.me) return mio(o);
     const mm = m + (largo ? 0.5 : 0);
     // 1) bordi + 2) cantiere + 4) folla + 5) corsia sotto l'ingombro del compagno (con la sua distanza per parte)
     for (const [x, z] of rett(o, 0, 0, o.hw, o.hd, mm)) {
@@ -116,9 +142,9 @@ export function spazio(myId, lotto = LOTTO) {
 }
 /* La disposizione: io all'origine, i compagni (ids, gia' tagliati al tetto) attorno. FP = { id: {hw, hd} }.
    Ritorna { items, fuori: [nomi dei compagni che non ci stanno] }. */
-export function disponi(myId, ids, FP, lotto = LOTTO, a0 = A0) {
-  const items = [{ x: 0, z: 0, th: 0, me: true, k: myId, ...FP[myId] }, ...ids.map((id) => ({ x: 0, z: 0, th: 0, k: id, ...FP[id] }))];
-  const sp = spazio(myId, lotto);
+export function disponi(myId, ids, FP, lotto = LOTTO, a0 = A0, me = { x: 0, z: 0 }, corsia = CORSIA) {
+  const items = [{ x: me.x, z: me.z, th: 0, me: true, k: myId, ...FP[myId] }, ...ids.map((id) => ({ x: 0, z: 0, th: 0, k: id, ...FP[id] }))];
+  const sp = spazio(myId, lotto, me, corsia);
   layout(items, { a0 }, sp);
   const fuori = [];
   for (let i = 1; i < items.length; i++) if (fits(items[i], items.slice(0, i), sp) || !sp.ok(items[i], false)) fuori.push(items[i].k);

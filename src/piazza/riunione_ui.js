@@ -1,21 +1,34 @@
 /* ===== LA RIUNIONE DEI GIOSTRAI NELLA PIAZZA (di mattina, prima del montaggio) =====
    Come nel viaggio (Viaggio/src/mapui.js, "riunione dei giostrai"): la pianta del lunapark vista dall'alto, coi
-   QUADRATINI delle giostre (impronte FP di rides.js, le stesse della piantina del viaggio). La mia giostra sta ferma al
-   centro (li' la monto); quelle dei compagni si trascinano, si girano (Q/E o i bottoni), "Proponi un'altra sistemazione"
-   rifa' la proposta. Gli altri accettano sempre; rossa = non ci sta (altre giostre, spazio della fila davanti alla mia,
+   QUADRATINI delle giostre (impronte FP di rides.js, le stesse della piantina del viaggio). Tutte si trascinano, anche
+   la mia (che pero' non si gira: il suo montaggio e' costruito col pubblico verso +z; spostarla sposta il raccordo della
+   corsia dei camion); quelle dei compagni si girano anche (Q/E o i bottoni). "Proponi un'altra sistemazione"
+   rifa' la proposta attorno alla mia. Gli altri accettano sempre; rossa = non ci sta (altre giostre, spazio della fila davanti alla mia,
    cantiere/folla misurati della mia, corsia dei camion, fuori dai muri). "Tutti d'accordo: si monta" chiude la riunione.
    Le regole sono quelle di riunione.js e piazzale.js: qui solo il disegno e i comandi.
-   apriRiunione(o) -> Promise: gli items accettati, oppure null se si annulla. */
+   Tutto in coordinate del TERRENO (piazzale.js LOTTO0, centro 0): items e lotto qui sono quelli del terreno.
+   apriRiunione(o) -> Promise: gli items accettati (coordinate del terreno), oppure null se si annulla. */
 import { fits, DISTANZE } from "./riunione.js";
-import { spazio, disponi, corsiaRett } from "./piazzale.js";
+import { spazio, disponi, corsiaRett, corsiaPer } from "./piazzale.js";
 import { SAY } from "./company.js";
 
 const pick = (a) => a[(Math.random() * a.length) | 0];
 
 export function apriRiunione({ myId, myName, items, nomi, chi, lotto, FP }) {
   return new Promise((fine) => {
-    const sp = spazio(myId, lotto);
     const M = { items: items.map((o) => ({ ...o })), i: 1, chat: [] };
+    const mia = () => M.items[0];
+    let sp = null,
+      spAt = "";
+    const corsia = () => corsiaPer(0, mia());
+    const spz = () => {
+      const k = mia().x + "," + mia().z;
+      if (k !== spAt) {
+        sp = spazio(myId, lotto, mia(), corsia());
+        spAt = k;
+      }
+      return sp;
+    };
     const D = DISTANZE.davanti;
     // ---- pannello ----
     const box = document.createElement("div");
@@ -34,7 +47,7 @@ export function apriRiunione({ myId, myName, items, nomi, chi, lotto, FP }) {
 #riunione .bad{color:#ff7a6a}
 #riunione #chat{flex:1;overflow:auto;background:#151a20;border-radius:6px;padding:6px 9px;min-height:80px}
 #riunione #chat p{margin:4px 0}
-</style><canvas></canvas><div class="lato"><h2>Riunione dei giostrai</h2><p class="dim">È mattina: ci si mette d’accordo sui posti, poi si monta. Trascina una giostra dove la vuoi, Q ed E (o i pulsanti) per girarla. Gli altri accettano le tue proposte.</p><div class="act" id="rsel"></div><div class="act"><button id="rl">⟲ Gira</button><button id="rr">Gira ⟳</button><button id="rz">Proponi un’altra sistemazione</button></div><p id="rbad" class="bad"></p><div id="chat"></div><div class="act"><button id="rx" class="go">Tutti d’accordo: si monta</button><button id="rc">Annulla</button></div></div>`;
+</style><canvas></canvas><div class="lato"><h2>Riunione dei giostrai</h2><p class="dim">È mattina: ci si mette d’accordo sui posti, poi si monta. Trascina una giostra dove la vuoi, anche la tua; Q ed E (o i pulsanti) per girare quelle degli altri. La striscia gialla è la corsia dei camion dall’ingresso. Gli altri accettano le tue proposte.</p><div class="act" id="rsel"></div><div class="act"><button id="rl">⟲ Gira</button><button id="rr">Gira ⟳</button><button id="rz">Proponi un’altra sistemazione</button></div><p id="rbad" class="bad"></p><div id="chat"></div><div class="act"><button id="rx" class="go">Tutti d’accordo: si monta</button><button id="rc">Annulla</button></div></div>`;
     document.body.appendChild(box);
     if (document.exitPointerLock) document.exitPointerLock();
     const cv = box.querySelector("canvas"),
@@ -42,7 +55,7 @@ export function apriRiunione({ myId, myName, items, nomi, chi, lotto, FP }) {
       $ = (s) => box.querySelector(s);
     // ---- controllo: lo stesso della disposizione automatica ----
     const chk = () => {
-      for (let i = 1; i < M.items.length; i++) M.items[i].bad = fits(M.items[i], M.items, sp);
+      for (let i = 0; i < M.items.length; i++) M.items[i].bad = fits(M.items[i], M.items, spz());
     };
     const nome = (o) => (o.me ? myName : nomi[o.k] || o.k);
     const say = (who, t) => {
@@ -55,11 +68,11 @@ export function apriRiunione({ myId, myName, items, nomi, chi, lotto, FP }) {
     const panel = () => {
       const ok = M.items.every((o) => !o.bad);
       $("#rsel").innerHTML = M.items
-        .slice(1)
-        .map((o, j) => `<button data-i="${j + 1}" class="${j + 1 === M.i ? "on" : ""}">${o.bad ? "⚠ " : "✔ "}${nome(o)}</button>`)
+        .map((o, j) => `<button data-i="${j}" class="${j === M.i ? "on" : ""}">${o.bad ? "⚠ " : "✔ "}${nome(o)}</button>`)
         .join("");
       box.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => ((M.i = +b.dataset.i), panel(), draw())));
       $("#rbad").textContent = ok ? "" : `Le giostre rosse non ci stanno: altre giostre, spazio davanti al ${myName}, corsia dei camion o muri`;
+      $("#rl").disabled = $("#rr").disabled = !!M.items[M.i].me;
       $("#rx").disabled = !ok;
     };
     // risposta di chi e' stato spostato (come J.answer del viaggio)
@@ -70,6 +83,11 @@ export function apriRiunione({ myId, myName, items, nomi, chi, lotto, FP }) {
       draw();
       const o = M.items[i];
       pT = setTimeout(() => {
+        if (o.me) {
+          const q = M.items[1 + ((Math.random() * (M.items.length - 1)) | 0)];
+          if (q) say(chi[q.k] || "Mimmo", o.bad ? `Lì il ${myName} non ci sta, capo: tocca i muri o una giostra.` : sayR(SAY.cd));
+          return;
+        }
         const w = chi[o.k] || "Mimmo";
         if (o.bad) say(w, o.bad === "altri" ? SAY.no[1] : o.bad === "davanti" ? "Lì sto davanti alla fila, mi sposto." : pick(SAY.no));
         else {
@@ -142,7 +160,7 @@ export function apriRiunione({ myId, myName, items, nomi, chi, lotto, FP }) {
       g.lineWidth = Math.max(2, 0.6 * k);
       g.strokeRect(SX(lotto.x0), SZ(lotto.z0), (lotto.x1 - lotto.x0) * k, (lotto.z1 - lotto.z0) * k);
       g.fillStyle = "rgba(240,200,60,.16)";
-      for (const r of corsiaRett(lotto)) g.fillRect(SX(r.x0), SZ(r.z0), (r.x1 - r.x0) * k, (r.z1 - r.z0) * k);
+      for (const r of corsiaRett(lotto, corsia())) g.fillRect(SX(r.x0), SZ(r.z0), (r.x1 - r.x0) * k, (r.z1 - r.z0) * k);
       // griglia da 10 m
       g.strokeStyle = "rgba(255,255,255,.05)";
       g.lineWidth = 1;
@@ -170,10 +188,10 @@ export function apriRiunione({ myId, myName, items, nomi, chi, lotto, FP }) {
       // i quadratini
       M.items.forEach((o, i) => {
         poly(o, o.hw, o.hd);
-        g.fillStyle = o.me ? "rgba(242,163,32,.55)" : o.bad ? "rgba(220,60,50,.6)" : "rgba(70,160,90,.55)";
+        g.fillStyle = o.bad ? "rgba(220,60,50,.6)" : o.me ? "rgba(242,163,32,.55)" : "rgba(70,160,90,.55)";
         g.fill();
-        g.lineWidth = i === M.i && !o.me ? 3 : 1.5;
-        g.strokeStyle = i === M.i && !o.me ? "#fff" : "rgba(255,255,255,.7)";
+        g.lineWidth = i === M.i ? 3 : 1.5;
+        g.strokeStyle = i === M.i ? "#fff" : "rgba(255,255,255,.7)";
         g.stroke();
         // davanti (lato cassa/fila): una freccia
         const c = Math.cos(o.th),
@@ -201,7 +219,6 @@ export function apriRiunione({ myId, myName, items, nomi, chi, lotto, FP }) {
       const [x, z] = toW(e.clientX, e.clientY);
       let bi = -1;
       M.items.forEach((o, i) => {
-        if (o.me) return;
         const c = Math.cos(o.th),
           s = Math.sin(o.th),
           dx = x - o.x,
@@ -251,7 +268,7 @@ export function apriRiunione({ myId, myName, items, nomi, chi, lotto, FP }) {
     );
     const turn = (a) => {
       const o = M.items[M.i];
-      if (!o || o.me) return;
+      if (!o || o.me) return; // la mia non si gira
       o.th += a;
       chk();
       propose(M.i);
@@ -265,6 +282,8 @@ export function apriRiunione({ myId, myName, items, nomi, chi, lotto, FP }) {
         FP,
         lotto,
         Math.random() * Math.PI * 2,
+        { x: mia().x, z: mia().z },
+        corsia(),
       );
       d.items.forEach((o, i) => Object.assign(M.items[i], { x: o.x, z: o.z, th: o.th }));
       chk();

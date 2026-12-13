@@ -247,6 +247,7 @@ export function buildEnv(scene, WD = 0, L = null, CORSIA = null) {
   // il terreno: nel PIAZZALE (la mia giostra da sola) quello di sempre; nella PIAZZA (le giostre insieme) il terreno
   // grande con muri, ingresso dei camion e marciapiedi
   let LZ1 = 46, LW = 60, LD = 160, LCX = 0, LZ0 = -26;
+  let lg = null; // il gruppo del terreno della piazza (null nel piazzale)
   // muri: (w, h, x, z, ry) con le uv in metri
   const wl = (w, h, x, z, ry) => {
     const b = new THREE.BoxGeometry(w, h, 0.4);
@@ -293,6 +294,10 @@ export function buildEnv(scene, WD = 0, L = null, CORSIA = null) {
        lati; nel muretto di sinistra (x0) l'INGRESSO dei camion, largo quanto la corsia piu' 1 m per parte. Lungo i muri,
        dentro, il marciapiede (1,2 m). Fuori, edifici bassi. Davanti, l'insegna LUNA PARK. Gli urti dei muri sono il
        recinto del giocatore (main.js) e l'okGuida dei camion (piazzale.js). */
+    // tutto il terreno della piazza in un gruppo: se nella riunione sposto la mia giostra, si sposta lui (E.sposta)
+    lg = new THREE.Group();
+    lg.name = "terreno piazza";
+    g.add(lg);
     const LX0 = L.x0,
       LX1 = L.x1;
     LZ0 = L.z0;
@@ -311,7 +316,7 @@ export function buildEnv(scene, WD = 0, L = null, CORSIA = null) {
     gp.rotateX(-Math.PI / 2);
     gp.translate(LCX, 0, LCZ);
     const gm = mesh(gp, M.asphalt, false);
-    g.add(gm);
+    lg.add(gm);
     // la strada che entra dall'ingresso (asfalto fino a 30 m fuori)
     const gs = new THREE.PlaneGeometry(30, IZ1 - IZ0 + 4, 1, 1);
     {
@@ -320,7 +325,7 @@ export function buildEnv(scene, WD = 0, L = null, CORSIA = null) {
     }
     gs.rotateX(-Math.PI / 2);
     gs.translate(LX0 - 15, 0.005, (IZ0 + IZ1) / 2);
-    g.add(mesh(gs, M.asphalt, false));
+    lg.add(mesh(gs, M.asphalt, false));
     // erba fuori dai muri (quattro fasce da 60 m)
     const grass = std({ color: 0x2a3516, roughness: 1 }, { macro: { scale: 0.25, amount: 0.7, rough: 0, tint: [0.6, 0.5, 0.4] } });
     const GF = 60,
@@ -335,9 +340,9 @@ export function buildEnv(scene, WD = 0, L = null, CORSIA = null) {
         q.translate(x, -0.01, z);
         return q;
       });
-    g.add(mesh(merge(gr), grass, false));
+    lg.add(mesh(merge(gr), grass, false));
     const LH = 1.3;
-    g.add(
+    lg.add(
       mesh(
         [
           wl(LW + 0.4, 3.0, LCX, LZ0 - 0.2, 0), // dietro
@@ -349,7 +354,7 @@ export function buildEnv(scene, WD = 0, L = null, CORSIA = null) {
         M.wall,
       ),
     );
-    g.add(
+    lg.add(
       mesh(
         [
           box(LW + 0.8, 0.12, 0.55, LCX, 3.05, LZ0 - 0.2),
@@ -366,7 +371,7 @@ export function buildEnv(scene, WD = 0, L = null, CORSIA = null) {
     );
     // marciapiede lungo i muri, dentro (1,2 m, alto 0,16; aperto all'ingresso)
     const MW = 1.2;
-    g.add(
+    lg.add(
       mesh(
         [
           box(LW, 0.16, MW, LCX, 0.08, LZ0 + MW / 2),
@@ -379,7 +384,7 @@ export function buildEnv(scene, WD = 0, L = null, CORSIA = null) {
       ),
     );
     // edifici bassi fuori dai muri (sfondo)
-    g.add(
+    lg.add(
       mesh(
         [
           box(14, 6, 8, LCX - 20, 3, LZ0 - 12),
@@ -529,11 +534,12 @@ export function buildEnv(scene, WD = 0, L = null, CORSIA = null) {
     q.fillText(txt, w / 2, h * 0.5);
   };
   E.fairZ = L ? LZ1 + 1.5 : 46;
-  addPanel(13, 4.2, 8, 3.6, E.fairZ, Math.PI, facade("#2a7fe0", "#f2a320", "LUNA PARK"));
+  const lp = addPanel(13, 4.2, 8, 3.6, E.fairZ, Math.PI, facade("#2a7fe0", "#f2a320", "LUNA PARK"));
+  if (lg) lg.add(lp);
   // finte attrazioni tolte (tappa 1 del sistema piazza, 2026-12-12): pannelli AUTOSCONTRO, TIRO A SEGNO,
   // ZUCCHERO FILATO, PESCA e tre dei quattro blocchi neri dietro. Resta LUNA PARK, l'insegna del posto, col suo
   // blocco nero dietro (14 x 5,4 m): e' il supporto dell'insegna, senza galleggerebbe a 1,5 m da terra.
-  g.add(mesh([box(14, 5.4, 5, 8, 2.7, E.fairZ + 2.7)], M.black));
+  (lg || g).add(mesh([box(14, 5.4, 5, 8, 2.7, E.fairZ + 2.7)], M.black));
   // ruota panoramica e catenarie di lampadine: tolte dal piazzale (richiesta)
 
   // ---- scena proxy per riflessi ----
@@ -560,7 +566,16 @@ export function buildEnv(scene, WD = 0, L = null, CORSIA = null) {
     new THREE.MeshBasicMaterial({ color: 0x020302 }),
   );
   if (TREES) px.add(tp);
-  px.add(new THREE.Mesh(merge([L ? wl(LW, 3, LCX, LZ0 - 0.2, 0) : wl(60, 3, 0, -26.2, 0)]), tp.material));
+  const pxWall = new THREE.Mesh(merge([L ? wl(LW, 3, LCX, LZ0 - 0.2, 0) : wl(60, 3, 0, -26.2, 0)]), tp.material);
+  px.add(pxWall);
+  // la piazza: il terreno (muri, ingresso, insegna) spostato di (dx, dz) rispetto alla mia giostra
+  E.sposta = (dx, dz) => {
+    if (!lg) return;
+    lg.position.set(dx, 0, dz);
+    lg.updateMatrixWorld(true);
+    pxWall.position.set(dx, 0, dz);
+    pxWall.updateMatrixWorld(true);
+  };
   E.proxy = px;
   E.proxyGround = gd.material;
   E.proxyDeck = deckP.material;

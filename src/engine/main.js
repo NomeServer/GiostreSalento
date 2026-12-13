@@ -13,7 +13,7 @@ import { rideDef, loadRide, loadRides } from "./ridedef.js";
 import { kitFloorLocal } from "./complife.js";
 import { buildPiazza } from "../piazza/piazza_kits.js";
 import { COMP } from "../piazza/company.js";
-import { LOTTO, CORSIA } from "../piazza/piazzale.js";
+import { LOTTO, LOTTO0, CORSIA, SPOSTA, spostaMondo } from "../piazza/piazzale.js";
 import { rideBack, carSpot, placeCar, buildParkedCar, carHit } from "./ridecar.js";
 import { prewarm } from "./prewarm.js";
 // misure delle giostre: le danno i loro pacchetti (si leggono solo quando il pacchetto e' caricato)
@@ -3297,10 +3297,26 @@ async function boot() {
         chi[k.kind0] = c.who;
       }
     }
-    const items = await apriRiunione({ myId: RC.id, myName: RC.name, items: PZ.items, nomi, chi, lotto: LOTTO, FP: PZ.FP });
+    // la riunione lavora in coordinate del terreno (la mia giostra spostabile); nel gioco la mia sta all'origine e si
+    // sposta il terreno: muri, ingresso, corsia, insegna (env.sposta, piazzale.js spostaMondo)
+    const T = (o, sx, sz) => ({ ...o, x: o.x + sx, z: o.z + sz });
+    const items = await apriRiunione({
+      myId: RC.id,
+      myName: RC.name,
+      items: PZ.items.map((o) => T(o, SPOSTA.x, SPOSTA.z)),
+      nomi,
+      chi,
+      lotto: LOTTO0,
+      FP: PZ.FP,
+    });
     inRiunione = false;
     if (!items) return menu(true);
-    PZ.metti(items);
+    const m = { x: items[0].x, z: items[0].z };
+    spostaMondo(m);
+    env.sposta(-m.x, -m.z);
+    if (pfair) pfair.position.set(8 - m.x, 4, env.fairZ - 1 - m.z);
+    renderer.shadowMap.needsUpdate = true;
+    PZ.metti(items.map((o) => T(o, -m.x, -m.z)));
     PZ.monta();
     goAsm("monta");
     toast("D’accordo tutti: è mattina, si monta. Le altre giostre montano insieme a te", 6);
