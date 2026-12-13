@@ -3501,7 +3501,8 @@ async function boot() {
     cfg,
     save,
   });
-  // mini quadro comandi (touch): dal drone o a bordo; il tocco va a press(), lo stesso del quadro vero
+  // mini quadro comandi (touch): in tutte le viste dei bottoni tranne "2 Quadro" (li' c'e' gia' il quadro vero); il tocco va a
+  // press(), lo stesso del quadro vero
   MINI = buildMini({
     renderer,
     scene,
@@ -3514,7 +3515,7 @@ async function boot() {
     quality: () => cfg.quality,
     avail: () =>
       document.body.classList.contains("touch") &&
-      (CAM.mode === "drone" || CAM.mode === "bordo") &&
+      CAM.mode !== "quadro" &&
       !G.ride &&
       !ui() &&
       !asm.on &&
